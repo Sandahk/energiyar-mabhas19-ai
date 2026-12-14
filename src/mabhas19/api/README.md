@@ -312,10 +312,18 @@ value, a row or a climate; the violation is recorded as `safety.quantity_guard`.
 building use, with «بندر بوشهر» -> 1B as context. Frozen tests: `tests/unit/test_quantity_guard.py`;
 audit: `python -m mabhas19.cli.robustness_audit sweep|consistency`.
 
-Separate usability issue (not a quantity substitution, not changed by the guard): «حداقل مقاومت
-حرارتی بندر بوشهر» (and other multi-word cities after an R quantity with no row) gets the engine's
-own same-quantity refusal for the unknown word «بندر» instead of the element rows with the city's
-class - a structured-rescue gap to review separately.
+### Multi-word city in the structured rescue (2026-12-14)
+
+«حداقل مقاومت حرارتی بندر بوشهر» was the engine's own same-quantity refusal for the unknown word
+«بندر»: the router reports only the unknown words that are not Mabhas 19 vocabulary, so the
+rescue's check (the reported words are all the words left besides the quantity) failed. It now
+also qualifies when the words left are exactly one whole certified city (longest whole-name match
+from the catalogue, `_printed_cities`) and every reported word is a word of it; the existing rescue
+then runs unchanged (certified city lookup, class as context, the printed 19-5-1 rows). Nothing
+else may be left («بندر بوشهر نما», «دیوار در بندر بوشهر» keep the engine's answer); bare «بندر»
+and unlisted cities are unchanged; no city is written in the code. U-Value (the approved
+transparent/opaque refusal) and SHGC + «پنجره» (row group first, city carried after the row) are
+unchanged. Frozen tests: `tests/unit/test_multiword_city_rescue.py`.
 
 ### Known issues (hypotheses for the pilot, not fixed)
 

@@ -144,7 +144,6 @@ def test_s14_then_an_element_gives_the_certified_5c_value(label: str) -> None:
     "question",
     [
         "حداقل مقاومت حرارتی برای لواسان چقدره؟",  # not a printed city
-        "حداقل مقاومت حرارتی برای بندر بوشهر چقدره؟",  # the engine's unknown word is «بندر» only
         "حداقل مقاومت حرارتی برای گلخانه چقدره؟",  # an ordinary unprinted word
         "حداقل مقاومت حرارتی برای کاهگل چقدره؟",
     ],
@@ -158,6 +157,18 @@ def test_other_unknown_words_keep_the_engines_own_answer(question: str) -> None:
         (r.outcome, r.reason) for r in raw.refusals
     ]
     assert not a.context
+
+
+def test_a_multi_word_city_reported_in_part_is_rescued() -> None:
+    """The engine reports only «بندر» of «بندر بوشهر» (the other word is Mabhas 19 vocabulary);
+    the whole certified city left besides the quantity is still looked up (approved 2026-12-14;
+    tests/unit/test_multiword_city_rescue.py)."""
+    a = _ask("حداقل مقاومت حرارتی برای بندر بوشهر چقدره؟")
+    assert a.response_type == "clarification"
+    assert a.clarifications[0].field == "element"
+    assert {v.value for v in a.context} == {"1B"}
+    assert not a.values
+    assert (a.safety.get("composite") or {}).get("kind") == "rescue"
 
 
 def test_isfahan_conflict_stays_unresolved() -> None:

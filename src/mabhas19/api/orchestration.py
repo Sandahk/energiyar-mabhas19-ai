@@ -757,10 +757,15 @@ def _rescued(  # noqa: PLR0913
     return Reply(answer, part.result, parts)
 
 
-def _city_read_as_row(part: Part, request: Q.Request) -> bool:
+def _city_read_as_row(store: StructuredStore, part: Part, request: Q.Request) -> bool:
     """The engine refused only because it read the words left besides the quantity as an
     unknown row of the quantity's climate-dependent table (whether those words are a printed
-    city is decided afterwards by the exact certified city lookup, never here)."""
+    city is decided afterwards by the exact certified city lookup, never here).
+
+    The engine reports only the unknown words that are not Mabhas 19 vocabulary, so for a
+    multi-word city («بندر بوشهر») it may report part of it («بندر»). That also qualifies when the
+    words left are exactly one whole certified city (longest whole-name match, from the
+    catalogue) and every reported word is a word of it; nothing else may be left."""
     a, r = part.answer, part.result
     tables = {d for d, _ in request.quantity.tables}
     if a.response_type != "refusal" or a.values or a.clarifications or not request.leftover:
@@ -776,7 +781,19 @@ def _city_read_as_row(part: Part, request: Q.Request) -> bool:
     unknown = r.route.signals.get("unknown_entities") or []
     tokens = [str(t) for u in unknown for t in (u.get("tokens") or [])]
     datasets = {str(u.get("dataset")) for u in unknown}
-    return datasets <= tables and W.letters(" ".join(tokens)) == " ".join(request.leftover)
+    reported = W.letters(" ".join(tokens))
+    left = " ".join(request.leftover)
+    return datasets <= tables and (
+        reported == left or _part_of_whole_city(store, reported.split(), request.leftover)
+    )
+
+
+def _part_of_whole_city(store: StructuredStore, reported: list[str], left: tuple[str, ...]) -> bool:
+    """The words left are exactly one whole certified city (longest whole-name match, from the
+    catalogue) and the engine's reported unknown words are some of its words."""
+    written = _printed_cities(store, " ".join(left))
+    whole = len(written) == 1 and W.letters(written[0]).split() == list(left)
+    return whole and bool(reported) and set(reported) <= set(left)
 
 
 def _rescue_city(
@@ -820,7 +837,7 @@ def rescue(  # noqa: PLR0911
     if request is None:
         return reply
     misread = misread and reply.answer is part.answer  # not when a row group already answers
-    as_row = _city_read_as_row(part, request)
+    as_row = _city_read_as_row(store, part, request)
     if reply.answer.response_type not in ("prose", "out_of_scope") and not (as_row or misread):
         return reply
     quantity = request.quantity

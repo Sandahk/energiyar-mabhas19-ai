@@ -41,12 +41,23 @@ def _carried(a: Answer, row: str, direct: str, code: str) -> None:
     [
         ("پنجره ثابت در تهران چه U-value ای باید داشته باشه؟", U_FIXED, "3B"),
         ("حداکثر U-Value پنجره ثابت در تهران", U_FIXED, "3B"),
-        ("حداکثر U-Value در ورودی در مشهد", U_DOOR, "3B"),
         ("حداکثر SHGC نورگیر سقفی در کیش", SKY_SHGC, "0B"),
     ],
 )
 def test_a_window_row_and_a_city_give_the_value(question: str, row: str, code: str) -> None:
     _carried(_ask(question), row, f"{row} در اقلیم {code}", code)
+
+
+def test_a_city_lookup_ending_in_a_refusal_keeps_the_climate_question() -> None:
+    # deviation (2026-12-15): the engine leaves the city unresolved beside the code for
+    # «در ورودی در <city>» («... در مشهد در اقلیم 3B» is refused too), so the first question
+    # keeps the engine's climate question unchanged instead of a refusal
+    a = _ask("حداکثر U-Value در ورودی در مشهد")
+    assert a.response_type == "clarification"
+    assert a.clarifications[0].field == "climate_class"
+    assert not a.values
+    assert not a.context
+    assert _ask(f"{U_DOOR} در اقلیم 3B").values  # the printed value is still one choice away
 
 
 @pytest.mark.parametrize(

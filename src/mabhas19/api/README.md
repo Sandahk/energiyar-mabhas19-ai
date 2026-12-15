@@ -342,6 +342,20 @@ elements, U-Value / SHGC / λ and «در» keep today's answers. Where the engin
 path runs unchanged (row choice, certified city lookup, the 3B/4B conflict question). The roof and
 window families are unchanged (not strict). Frozen tests: `tests/unit/test_wall_floor_families.py`.
 
+### City written in the first question (2026-12-15)
+
+«پنجره ثابت در تهران چه U-value ای باید داشته باشه؟» names the printed row and the city, yet the
+engine asked for the climate: the written city was carried (C above) only after a row choice.
+`carry_city` now runs for the first question too: when the engine's own answer is the climate
+question (`missing_required_dimension`), the question names exactly one certified city and no
+climate code, the certified `city_flow` continues (one printed class -> the value with the class
+as context; Isfahan -> the 3B / 4B question, none chosen). A written code is never overridden (and
+the question `city_flow` asks with the city's code is never carried again). For a first question
+a city lookup ending in a refusal keeps the engine's climate question: «در ورودی در <شهر>» leaves
+the city unresolved beside the code (the engine refuses «… در مشهد در اقلیم 3B» too), so the
+class is still one choice away. Unlisted cities, two cities and every other question are
+unchanged (replay 893 / 893 identical). Frozen tests: `tests/unit/test_city_first_question.py`.
+
 ### Known issues (hypotheses for the pilot, not fixed)
 
 Routing issues found by the clarification pass and the pre-pilot patch (not fixed):

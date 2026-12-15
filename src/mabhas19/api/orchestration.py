@@ -959,10 +959,11 @@ def respond(  # noqa: PLR0913
         reply = _guard_refusal(store, part)
     if guarded is not None:
         reply.answer.safety["quantity_guard"] = {"violation": guarded}
-    if chosen is not None:
-        carried = carry_city(run, store, chosen, reply, request_id)
-        if carried is not None:
-            reply = carried
+    carried = carry_city(run, store, question, reply, request_id)
+    # a first question keeps the engine's climate question when the city lookup ends in a
+    # refusal (the city word can stay unresolved beside the code: «در ورودی در ...»)
+    if carried is not None and (chosen is not None or carried.answer.response_type != "refusal"):
+        reply = carried
     return _noted(reply, question, rules)
 
 
@@ -1027,12 +1028,16 @@ def city_misread(store: StructuredStore, part: Part) -> bool:
 def carry_city(
     run: Run, store: StructuredStore, chosen: str, reply: Reply, request_id: str
 ) -> Reply | None:
-    """C - after a row choice, a question that names exactly one printed city and is answered
-    with the climate question continues through the certified city lookup (:func:`city_flow`;
-    a conflict still stops and asks). ``None`` otherwise."""
+    """C - a question (the first one, or the one built from a row choice) that names exactly one
+    printed city and no climate code, and that the engine itself answers with the climate
+    question, continues through the certified city lookup (:func:`city_flow`; a conflict still
+    stops and asks). ``None`` otherwise. A written code is never overridden (and the question
+    :func:`city_flow` asks with the city's code is never carried again)."""
     if reply.answer.response_type != "clarification" or not reply.parts:
         return None
     if reply.answer is not reply.parts[0].answer or _climate_question(reply.parts[0]) is None:
+        return None
+    if Q._CODE.search(W.letters(chosen).translate(Q._DIGITS)):
         return None
     written = _printed_cities(store, chosen)
     if len(written) != 1:

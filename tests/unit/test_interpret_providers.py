@@ -231,3 +231,18 @@ def test_the_providers_own_neuron_count_wins_and_reasoning_is_off() -> None:
     assert r.usage["neurons"] == 50.5
     assert r.usage["neurons_estimated"] is False
     assert fake.calls[0][2]["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+def test_a_timeout_is_a_failed_call_booked_as_large_and_never_retried(tmp_path: Path) -> None:
+    calls = []
+
+    def slow(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> Any:
+        calls.append(url)
+        raise TimeoutError("The read operation timed out")
+
+    ledger = Ledger(tmp_path / "l.json", 100, 100, max_neurons_per_day=1000)
+    r = _cf(Fake(), ledger, transport=slow).extract("x")
+    assert r.raw is None
+    assert r.error == "transport: TimeoutError"
+    assert len(calls) == 1
+    assert ledger.neurons_today() == pytest.approx(CF.neurons(MODEL, {}), abs=0.01)

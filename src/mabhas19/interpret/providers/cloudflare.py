@@ -140,9 +140,18 @@ class CloudflareExtractor:
         url = API.format(account=self._env["CLOUDFLARE_ACCOUNT_ID"], model=self.settings.model)
         headers = {"Authorization": f"Bearer {self._env['CLOUDFLARE_API_TOKEN']}"}
         body = self.body(message, previous, context)
-        status, payload, latency = timed(
-            lambda: self._post(url, headers, body, self.settings.timeout_s)
-        )
+        try:
+            status, payload, latency = timed(
+                lambda: self._post(url, headers, body, self.settings.timeout_s)
+            )
+        except OSError as exc:  # timeout / network: a failed call (recorded, never retried); it
+            # may still have been metered, so the budget books it as a large call
+            self.ledger.add(neurons(self.settings.model, {}))
+            return ProviderResult(
+                None, self.settings.timeout_s, 0,
+                {"neurons": round(neurons(self.settings.model, {}), 3), "neurons_estimated": True},
+                f"transport: {type(exc).__name__}",
+            )  # fmt: skip
         try:
             result = parse_response(status, payload, latency)
         except QuotaError:

@@ -9,16 +9,19 @@ from functools import cache
 from typing import Any
 
 import pytest
+import yaml
 from tests.unit.test_natural1 import _engine
 
 from mabhas19.interpret import context as C
 from mabhas19.interpret.catalogue import Catalogue
+from mabhas19.interpret.shadow import load_set
 
 MESSAGES = (
     "پنجره ثابت در تهران چه U-value ای باید داشته باشه؟",
     "عایق دیوار تو تبریز چقدر باید باشه",
     "حداقل مقاومت حرارتی دیوار خارجی مجاور خاک در پارس آباد مغان",
     "ضریب هدایت حرارتی پشم سنگ",
+    "ضريب هدايت حرارتي پشم شيشه چقدره؟",  # a truncated package: still within the cap
     "حد مجاز مصرف انرژی بیمارستان در اصفهان",
     "بازده بویلر چگالشی چقدر باید باشه",
     "قیمت شیشه دوجداره چنده؟",
@@ -144,3 +147,13 @@ def test_prose_only_when_the_catalogue_anchors_nothing() -> None:
     assert not _pkg(loose, "combined").quantity_ids()
     assert _prose(loose, "combined")
     assert _prose(loose, "structured") == []
+
+
+def test_a_gold_city_key_reads_as_the_printed_name(tmp_path: Any) -> None:
+    gold = dict.fromkeys(("quantity", "climate", "family", "variant", "row"))
+    gold |= {"intent": "value_lookup", "city": "تربتحیدریه"}
+    case = {"id": "X1", "stratum": "control", "turns": [{"text": "تربت حیدریه", "gold": gold}]}
+    path = tmp_path / "set.yaml"
+    path.write_text(yaml.safe_dump({"cases": [case]}, allow_unicode=True), "utf-8")
+    (loaded,) = load_set(path, _cat())
+    assert loaded.turns[0].gold["city"] == "تربت حیدریه"

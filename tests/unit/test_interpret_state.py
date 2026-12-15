@@ -44,10 +44,17 @@ def test_a_proposal_never_reaches_the_engine_until_confirmed() -> None:
     assert s.get("quantity").source == "user_choice"  # type: ignore[union-attr]
 
 
-def test_a_proposal_never_replaces_a_validated_value() -> None:
+def test_a_proposal_never_replaces_a_validated_value_and_never_keeps_it_in_use() -> None:
+    # 2026-12-15 (phase 1): the old value is not silently reused either: the system asks
     s = apply(ConversationState(), _reading(quantity=("validated", "u_value")))
+    same = apply(s, _reading(quantity=("proposed", "u_value")))
+    assert same.engine_slots()["quantity"] == "u_value"
     s = apply(s, _reading(quantity=("proposed", "r_value")))
-    assert s.engine_slots()["quantity"] == "u_value"
+    slot = s.get("quantity")
+    assert slot is not None
+    assert slot.status == "conflict"
+    assert slot.alternative == "u_value"
+    assert "quantity" not in s.engine_slots()
 
 
 def test_a_conflict_is_asked_and_never_used() -> None:

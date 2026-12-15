@@ -24,7 +24,7 @@ Nothing here reads a value or a row of a table, and nothing here calls a model.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -127,6 +127,8 @@ class Reading:
     numbers: tuple[str, ...] = ()
     unresolved_text: tuple[str, ...] = ()
     field_rejections: tuple[str, ...] = field(default=())
+    # carried slots this message replaces with something not read (fail closed: never reused)
+    cleared: tuple[str, ...] = ()
 
     def used(self) -> dict[str, str]:
         return {k: v for k, f in self.fields.items() if (v := f.used) is not None}
@@ -308,18 +310,53 @@ def _det_climate(det: S.Extraction, cat: Catalogue, quantity: str | None) -> str
     return code if code is not None and code in cat.codes_for(quantity) else None
 
 
-def det_row(message: str, det: S.Extraction, cat: Catalogue) -> str | None:
-    """Today's row reading: the one printed row of the quantity's tables the identity index
-    says the message names exactly."""
-    return cat.exact_row(message, det.quantity.value if det.quantity else None)
+def det_row(
+    message: str, det: S.Extraction, cat: Catalogue, carried: str | None = None
+) -> str | None:
+    """Today's row reading: the one printed row of the quantity's tables (the carried quantity
+    in a follow-up that names none) the identity index says the message names exactly."""
+    return cat.exact_row(message, det.quantity.value if det.quantity else carried)
 
 
-def deterministic_only(
-    det: S.Extraction, variant: str | None, reason: str, cat: Catalogue, row: str | None = None
+def displaced(
+    message: str, det: S.Extraction, cat: Catalogue, prev: Mapping[str, str]
+) -> tuple[str, ...]:
+    """The carried slots a follow-up replaces with something no reader resolved, so they are
+    never reused: an element word of another quantity's family (the whole reading goes), or a
+    printed row of the carried quantity other than the carried row."""
+    q_old = prev.get("quantity")
+    if q_old is None or (det.quantity is not None and det.quantity.value != q_old):
+        return ()  # nothing carried, or a new quantity (its own rule drops the old reading)
+    text = W.letters(message)
+    words_of = [f for f in W.FAMILIES if f.word.search(text)]
+    if words_of and all(S.FAMILY_QUANTITY[f.name] != q_old for f in words_of):
+        return ("quantity", "family", "variant", "row")
+    q = Q.BY_ID.get(q_old)
+    row = prev.get("row")
+    if q is None or row is None:
+        return ()
+    datasets = {d for d, _ in q.tables}
+    named = {
+        cat.tables[a.dataset].rows[a.index].label
+        for a in cat.anchors(message)
+        if a.dataset in datasets
+    }
+    if q.row_filter:
+        named = {lab for lab in named if q.row_filter in lab}
+    return ("row",) if named - {row} else ()
+
+
+def deterministic_only(  # noqa: PLR0913, PLR0917
+    det: S.Extraction,
+    variant: str | None,
+    reason: str,
+    cat: Catalogue,
+    row: str | None = None,
+    cleared: tuple[str, ...] = (),
 ) -> Reading:
     """Rule 9: today's reading, unchanged (the AI extraction was rejected or unavailable)."""
     qid = det.quantity.value if det.quantity else None
-    vals = {
+    vals: dict[str, str | None] = {
         "quantity": qid,
         "city": det.city.value if det.city else None,
         "climate": _det_climate(det, cat, qid),
@@ -335,6 +372,7 @@ def deterministic_only(
         refers_to_previous=det.refers_to_previous,
         numbers=tuple(n.text for n in det.numbers),
         unresolved_text=det.unresolved_text,
+        cleared=cleared,
     )
 
 
@@ -364,28 +402,38 @@ def _check_rows(
     return label, ""
 
 
-def validate(
+def validate(  # noqa: PLR0913, PLR0917
     message: str,
     ai: S.Extraction | None,
     det: S.Extraction,
     cat: Catalogue,
     package: Package | None = None,
+    previous: Mapping[str, str] | None = None,
 ) -> Reading:
     """The validated reading of ``message`` from the AI extraction (``None``: unavailable,
-    timed out, unparsable), the deterministic one and this question's context package."""
+    timed out, unparsable), the deterministic one (read with ``previous``), this question's
+    context package and ``previous``: the slots validated before this message (a follow-up is
+    checked against the carried quantity and family)."""
+    prev = previous or {}
+    det_q = det.quantity.value if det.quantity else prev.get("quantity")
     dvar = det_variant(det)
-    drow = det_row(message, det, cat)
+    drow = det_row(message, det, cat, prev.get("quantity"))
+    gone = displaced(message, det, cat, prev)
+
+    def fallback(reason: str) -> Reading:
+        return deterministic_only(det, dvar, reason, cat, drow, gone)
+
     if ai is None:
-        return deterministic_only(det, dvar, "no AI extraction", cat, drow)
+        return fallback("no AI extraction")
     foreign = foreign_numbers(ai, message)
     if foreign:
-        return deterministic_only(det, dvar, f"numbers not in the message: {foreign}", cat, drow)
+        return fallback(f"numbers not in the message: {foreign}")
     dropped = dropped_words(ai, message)
     if dropped:
-        return deterministic_only(det, dvar, f"words dropped: {dropped}", cat, drow)
+        return fallback(f"words dropped: {dropped}")
     for n in ai.numbers:
         if not grounded(n.text, message):
-            return deterministic_only(det, dvar, f"number {n.text!r} not in the message", cat, drow)
+            return fallback(f"number {n.text!r} not in the message")
     rejections: list[str] = []
     for u in ai.unresolved_text:
         if not grounded(u, message):
@@ -404,7 +452,12 @@ def validate(
         reason=why,
         ai_raw=dv(ai.quantity),
     )
+    # a follow-up that names no quantity: the carried one (validated earlier) is the context
+    carried_q = quantity.status == "absent" and "quantity" not in gone and "quantity" in prev
     qv = quantity.value if quantity.status in ("validated", "proposed") else None
+    if carried_q:
+        qv = prev["quantity"]
+    q_ok = quantity.status == "validated" or carried_q
     c, why_c = _check_city(ai.city, message, cat)
     city = _merge(
         "city", c, dv(det.city), literal=True, reason=why_c, ai_raw=dv(ai.city),
@@ -421,24 +474,32 @@ def validate(
         "family", f, dv(det.family), literal=False, reason=why_f, ai_raw=dv(ai.family),
         span=ai.family.span if ai.family else "",
     )  # fmt: skip
-    if family.status == "validated" and quantity.status != "validated":
+    if family.status == "validated" and not q_ok:
         family = FieldResult(
             "family", "proposed", family.value, family.origin, family.span, family.ai,
             family.deterministic, "family: the quantity is not validated",
         )  # fmt: skip
     fv = family.value if family.status in ("validated", "proposed") else None
+    pf = prev.get("family")
+    carried_f = (
+        family.status == "absent" and "family" not in gone and pf is not None
+        and S.FAMILY_QUANTITY.get(pf) == qv
+    )  # fmt: skip
+    if carried_f:
+        fv = pf
+    f_ok = family.status == "validated" or carried_f
     v, literal, why_v = _check_variants(ai.modifiers, message, fv)
     variant = _merge("variant", v, dvar, literal=literal, reason=why_v)
-    if variant.status == "validated" and family.status != "validated":
+    if variant.status == "validated" and not f_ok:
         variant = FieldResult(
             "variant", "proposed", variant.value, variant.origin, "", variant.ai,
             variant.deterministic, "variant: the family is not validated",
         )  # fmt: skip
     # a row the AI proposes is used only when the identity index agrees (today's row reading)
     rv, why_r = _check_rows(ai.rows, message, package, qv)
-    row = _merge("row", rv, drow if (drow and qv == dv(det.quantity)) else None, literal=False,
+    row = _merge("row", rv, drow if (drow and qv == det_q) else None, literal=False,
                  reason=why_r, span=ai.rows[0].span if ai.rows else "")  # fmt: skip
-    if row.status == "validated" and quantity.status != "validated":
+    if row.status == "validated" and not q_ok:
         row = FieldResult(
             "row", "proposed", row.value, row.origin, row.span, row.ai, row.deterministic,
             "row: the quantity is not validated",
@@ -459,4 +520,5 @@ def validate(
         numbers=tuple(n.text for n in ai.numbers),
         unresolved_text=ai.unresolved_text,
         field_rejections=tuple(rejections),
+        cleared=gone,
     )

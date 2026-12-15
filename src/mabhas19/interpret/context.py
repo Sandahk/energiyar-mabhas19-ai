@@ -39,7 +39,7 @@ from mabhas19.interpret.deterministic import cities_written
 if TYPE_CHECKING:
     from mabhas19.retrieval.hybrid import Retriever
 
-CONTEXT_VERSION = "interpret-context-1"
+CONTEXT_VERSION = "interpret-context-2"
 Arm = Literal["schema", "structured", "combined", "prose"]
 ARMS: tuple[Arm, ...] = ("schema", "structured", "combined", "prose")
 MAX_QUANTITIES = 3
@@ -242,14 +242,16 @@ def _fit(pkg: Package) -> Package:
     def size() -> int:
         return len(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
 
-    while size() > MAX_CHARS and data.get("snippets"):
-        data["snippets"].pop()
-        truncated = True
-    while size() > MAX_CHARS and data.get("rows"):
-        refs.pop(data["rows"].pop()["ref"], None)
-        truncated = True
     if truncated:
         data["truncated"] = True
+    # the flag is part of the package: measured with it, so a cut package still fits
+    while size() > MAX_CHARS and data.get("snippets"):
+        data["snippets"].pop()
+        truncated = data["truncated"] = True
+    while size() > MAX_CHARS and data.get("rows"):
+        refs.pop(data["rows"].pop()["ref"], None)
+        truncated = data["truncated"] = True
+    if truncated:
         kept = set(refs)
         for f in data.get("families", []):
             f["rows"] = [r for r in f["rows"] if r in kept]

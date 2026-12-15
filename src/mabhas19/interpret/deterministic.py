@@ -9,6 +9,7 @@ calls no engine and reads no table value.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 from mabhas19.api import quantities as Q
 from mabhas19.api import wording as W
@@ -57,7 +58,17 @@ def _family(text: str, quantity: str | None) -> W.Family | None:
     return found[0] if len(found) == 1 else None
 
 
-def read(message: str, cat: Catalogue) -> S.Extraction:
+def family_word(text: str, quantity: str | None) -> W.Family | None:
+    """In a follow-up about a carried quantity: the one family of that quantity whose element
+    word is written (the quantity itself is not repeated, so no cue is needed)."""
+    found = [f for f in W.FAMILIES if f.word.search(text) and S.FAMILY_QUANTITY[f.name] == quantity]
+    return found[0] if len(found) == 1 else None
+
+
+def read(message: str, cat: Catalogue, previous: Mapping[str, str] | None = None) -> S.Extraction:
+    """``previous``: the slots validated before this message; a follow-up that names no other
+    quantity is read against them (a family word, a variant word of the carried family)."""
+    prev = previous or {}
     text = W.letters(message)
     quantity = _quantity(text)
     qid = quantity.value if quantity else None
@@ -65,15 +76,19 @@ def read(message: str, cat: Catalogue) -> S.Extraction:
     city = S.Span(cities[0][1], cities[0][0]) if len(cities) == 1 else None
     codes = sorted({f"{a}{b.upper()}" for a, b in Q._CODE.findall(norm(text))})
     climate = S.Span(codes[0], codes[0]) if len(codes) == 1 else None
-    fam = _family(text, qid)
+    carried_q = prev.get("quantity") if qid in (None, prev.get("quantity")) else None
+    fam = _family(text, qid) or (family_word(text, carried_q) if carried_q else None)
     family = None
     modifiers: list[S.Modifier] = []
     if fam is not None:
         m = fam.word.search(text)
         assert m is not None
         family = S.Span(fam.name, m.group(0))
+    pf = prev.get("family")
+    vfam = fam.name if fam else (pf if pf and S.FAMILY_QUANTITY.get(pf) == carried_q else None)
+    if vfam is not None:
         n = norm(text)
-        hits = [v for v in S.VARIANTS[fam.name] if any(f" {norm(w)} " in f" {n} " for w in v.words)]
+        hits = [v for v in S.VARIANTS[vfam] if any(f" {norm(w)} " in f" {n} " for w in v.words)]
         if len(hits) == 1:
             w = next(w for w in hits[0].words if f" {norm(w)} " in f" {n} ")
             modifiers.append(S.Modifier(w, "variant", hits[0].id))
@@ -87,7 +102,7 @@ def read(message: str, cat: Catalogue) -> S.Extraction:
         *codes,
         *(m.text for m in modifiers),
         # the found row's own printed words («دیوار خارجی مجاور خاک») are accounted for
-        *(v.row for m in modifiers if fam and (v := S.variant(fam.name, m.variant_id or ""))),
+        *(v.row for m in modifiers if vfam and (v := S.variant(vfam, m.variant_id or ""))),
     ):
         covered |= set(words(t))
     unresolved = tuple(

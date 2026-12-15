@@ -35,6 +35,7 @@ from typing import Any
 
 import yaml
 
+from mabhas19.api.cities import city_key
 from mabhas19.core.paths import DATA_DIR, EVAL_DIR
 from mabhas19.interpret import context as C
 from mabhas19.interpret import deterministic as D
@@ -43,7 +44,7 @@ from mabhas19.interpret import prompt as P
 from mabhas19.interpret import schema as S
 from mabhas19.interpret.catalogue import Catalogue
 from mabhas19.interpret.providers import Ledger, ProviderResult, QuotaError, Recorder
-from mabhas19.interpret.state import ConversationState, apply
+from mabhas19.interpret.state import STATE_VERSION, ConversationState, apply
 from mabhas19.interpret.validate import FIELDS, Reading, validate
 
 SET = EVAL_DIR / "interpret" / "shadow1.yaml"
@@ -107,6 +108,8 @@ def load_set(path: Path, cat: Catalogue) -> list[Case]:
             bad = M.invalid_fields(used, cat)
             if bad:
                 raise SetError(f"{cid}: gold outside the catalogues: {bad}")
+            if gold.get("city"):  # a catalogue entry, written as its key or its printed name
+                gold["city"] = cat.city_names[city_key(str(gold["city"]))]
             if gold.get("intent") is not None and gold["intent"] not in INTENT_GOLD:
                 raise SetError(f"{cid}: intent {gold['intent']!r}")
             turns.append(Turn(str(t["text"]), gold))
@@ -125,6 +128,7 @@ def manifest_frozen(cat: Catalogue) -> bool:
         and m.get("prompt_hash") == P.prompt_hash()
         and m.get("schema_version") == S.SCHEMA_VERSION
         and m.get("context_version") == C.CONTEXT_VERSION
+        and m.get("state_version") == STATE_VERSION
         and load_set(SET, cat)
     )
 
@@ -146,6 +150,7 @@ def freeze(cat: Catalogue) -> dict[str, Any]:
         "prompt_hash": P.prompt_hash(),
         "schema_version": S.SCHEMA_VERSION,
         "context_version": C.CONTEXT_VERSION,
+        "state_version": STATE_VERSION,
         "context_caps": {
             "quantities": C.MAX_QUANTITIES,
             "tables": C.MAX_TABLES,
@@ -182,7 +187,7 @@ def run_cases(
     for case in cases:
         state = ConversationState()
         for i, turn in enumerate(case.turns, 1):
-            det = D.read(turn.text, cat)
+            det = D.read(turn.text, cat, state.engine_slots())
             pkg = C.build(turn.text, state.engine_slots(), cat, arm, retriever)
             ctx = pkg.json() if pkg.data else None
             key = f"{case.id}#{i}"
@@ -197,7 +202,9 @@ def run_cases(
                         ai = S.parse(result.raw)
                     except S.ParseError:
                         ai = None
-            reading: Reading = validate(turn.text, ai, det, cat, pkg if pkg.data else None)
+            reading: Reading = validate(
+                turn.text, ai, det, cat, pkg if pkg.data else None, state.engine_slots()
+            )
             state = apply(state, reading)
             yield M.score_turn(
                 case.id, i, case.stratum, state, turn.gold, cat,

@@ -1,0 +1,1989 @@
+# shadow1: frozen interpretation set (phase 1, context-aware interpreter; shadow only).
+# Authored 2026-12-15 by an isolated author (closed vocabularies + gold rules only; no access to the
+# interpreter code, prompt or tests); every turn re-labelled blind by an independent reviewer (texts
+# only). Agreement 168/170 turns; the 2 disagreements were adjudicated to the reviewer's reading
+# (field `adjudicated`). Gold = the slots the system should USE after the turn (cumulative).
+# Never edited after the manifest freeze.
+cases:
+- id: SH001
+  stratum: colloquial
+  turns:
+  - text: پنجره ثابت تو تهران یو ولیوش چند باشه؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: تهران
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH002
+  stratum: colloquial
+  turns:
+  - text: کاشی و سفال چگالیش تو جدول مبحث چقدر اومده؟
+    gold:
+      intent: value_lookup
+      quantity: density
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: سفال، کاشی
+- id: SH003
+  stratum: colloquial
+  turns:
+  - text: مقاومت حرارتی پشت بوم واسه تبریز حداقل چقدر باید باشه؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: تبریز
+      climate: null
+      family: roof
+      variant: null
+      row: null
+- id: SH004
+  stratum: colloquial
+  turns:
+  - text: کف خونه‌مون مستقیم رو خاکه، تو رشت مقاومت حرارتیش باید حداقل چند باشه؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: رشت
+      climate: null
+      family: floor
+      variant: soil
+      row: کف مجاور خاک
+- id: SH005
+  stratum: colloquial
+  turns:
+  - text: یه رستوران تو شیراز داریم، مصرف انرژیش حداکثر چقدر می‌تونه باشه که به مشکل نخوریم؟
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: شیراز
+      climate: null
+      family: null
+      variant: null
+      row: رستوران/ کافه
+- id: SH006
+  stratum: colloquial
+  turns:
+  - text: آب گرم دوش حموم حداکثر چند درجه باید باشه؟
+    gold:
+      intent: value_lookup
+      quantity: hot_water
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: دوش و وان
+- id: SH007
+  stratum: colloquial
+  turns:
+  - text: کولر آبی که می‌خریم باید حداقل چه بازدهی‌ای داشته باشه؟
+    gold:
+      intent: value_lookup
+      quantity: efficiency
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: کولر آبی – خنک کنندگی بر مبنای ضریب بازدهی انرژی EEI
+- id: SH008
+  stratum: colloquial
+  turns:
+  - text: پنجره‌های بازشو تو مشهد یو ولیوشون چقدر باشه اوکیه؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: مشهد
+      climate: null
+      family: window_u
+      variant: operable
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – متحرک
+- id: SH009
+  stratum: colloquial
+  turns:
+  - text: تو کرمان ضریب بهره خورشیدی شیشه پنجره رو حداکثر چند بگیرم؟
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: کرمان
+      climate: null
+      family: window_shgc
+      variant: null
+      row: null
+- id: SH010
+  stratum: colloquial
+  turns:
+  - text: واسه کلاس درس، نور لامپا حداقل چقدر باید یکنواخت باشه؟
+    gold:
+      intent: value_lookup
+      quantity: uniformity
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: کلاس‌های درس
+- id: SH011
+  stratum: colloquial
+  turns:
+  - text: پشم سنگ ضریب هدایت حرارتیش چنده؟
+    gold:
+      intent: value_lookup
+      quantity: lambda
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: عایق‌های حرارتی معدنی پشم‌سنگ
+- id: SH012
+  stratum: colloquial
+  turns:
+  - text: این یونولیتا چگالیشون تو جدول مبحث چقدر نوشته؟
+    gold:
+      intent: value_lookup
+      quantity: density
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: پلی‌استایرن منبسط (اصطلاحاً یونولیت یا پلاستوفوم) پلی‌استایرن برش خورده در بلوک‌های قالبی تولیدشده به‌صورت منقطع، یا قالب‌گیری شدهٔ ممتد بدون پوستهٔ سطحی
+- id: SH013
+  stratum: colloquial
+  turns:
+  - text: واسه یه مدرسه نور روز باید حداقل چه نسبتی از کف رو کفایت کنه؟
+    gold:
+      intent: value_lookup
+      quantity: daylight
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: آموزشی
+- id: SH014
+  stratum: colloquial
+  turns:
+  - text: دیوار بیرونی که مستقیم رو به هوای آزاده، تو یزد مقاومت حرارتیش حداقل چند باید باشه؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: یزد
+      climate: null
+      family: wall
+      variant: open_air
+      row: دیوار خارجی مجاور فضای باز
+- id: SH015
+  stratum: colloquial
+  turns:
+  - text: سقف خونه تو همدان رو چقد عایق کنم که قبول کنن؟ یعنی R حداقلش چنده
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: همدان
+      climate: null
+      family: roof_saqf
+      variant: null
+      row: null
+- id: SH016
+  stratum: spelling
+  turns:
+  - text: يو وليو پنجره ثابت در كرج چند است؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: کرج
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH017
+  stratum: spelling
+  turns:
+  - text: Rvalue ديوار خارجي مجاور خاك در اردبيل
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: اردبیل
+      climate: null
+      family: wall
+      variant: soil
+      row: دیوار خارجی مجاور خاک
+- id: SH018
+  stratum: spelling
+  turns:
+  - text: shgc پنجره تو بندرعباس حداکثرش چنده
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: بندرعباس
+      climate: null
+      family: window_shgc
+      variant: null
+      row: null
+- id: SH019
+  stratum: spelling
+  turns:
+  - text: حداقل مقاومت حرارتي بام در اقليم ۴B
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: null
+      climate: 4B
+      family: roof
+      variant: null
+      row: null
+- id: SH020
+  stratum: spelling
+  turns:
+  - text: ضريب هدايت حرارتي پشم شيشه چقدره؟
+    gold:
+      intent: value_lookup
+      quantity: lambda
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: عایق‌های حرارتی معدنی پشم‌شیشه
+- id: SH021
+  stratum: spelling
+  turns:
+  - text: U value پنجره متحرك اراک ؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: اراک
+      climate: null
+      family: window_u
+      variant: operable
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – متحرک
+- id: SH022
+  stratum: spelling
+  turns:
+  - text: چگالي بتن هوادار اتو کلاو شده
+    gold:
+      intent: value_lookup
+      quantity: density
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: بتن هوادار اتوکلاو شده
+- id: SH023
+  stratum: spelling
+  turns:
+  - text: حداکثرشدت مصرف انرژی مجاز برای بیمارستان درزنجان
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: زنجان
+      climate: null
+      family: null
+      variant: null
+      row: بیمارستان
+- id: SH024
+  stratum: spelling
+  turns:
+  - text: حداقل بازدهي پكيج چگالشي چند درصده
+    gold:
+      intent: value_lookup
+      quantity: efficiency
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: پکیج چگالشی – توان ورودی نامی کمتر از ۷۰ کیلووات
+- id: SH025
+  stratum: spelling
+  turns:
+  - text: R-Value  کف مجاور هوای آزاد  در اقلیم 2b
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: null
+      climate: 2B
+      family: floor
+      variant: open_air
+      row: کف مجاور هوای آزاد
+- id: SH026
+  stratum: spelling
+  turns:
+  - text: اس‌اچ‌جی‌سی پنجره وقتی نسبت پنجره به دیوار بین 20 تا 50 درصده تو قم چند میشه
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: قم
+      climate: null
+      family: window_shgc
+      variant: low
+      row: حد اکثر ضریب بهره خورشیدی SHGC – بین %۲۰ تا %۵۰
+- id: SH027
+  stratum: spelling
+  turns:
+  - text: مقاومت‌حرارتی سقف مجاور فضای نیمه‌باز کنترل‌نشده در اقلیم 3A
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: null
+      climate: 3A
+      family: roof_saqf
+      variant: semi_open
+      row: سقف مجاور فضای نیمه باز کنترل نشده
+- id: SH028
+  stratum: spelling
+  turns:
+  - text: uvalue پنجره ثابت ساری
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: ساری
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH029
+  stratum: spelling
+  turns:
+  - text: دمای آبگرم ظرفشویی اشپزخونه حداکثر چند
+    gold:
+      intent: value_lookup
+      quantity: hot_water
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: ظرفشویی آشپزخانه
+- id: SH030
+  stratum: spelling
+  turns:
+  - text: یکنواختي نور مصنوعي پاركينگ حداقل
+    gold:
+      intent: value_lookup
+      quantity: uniformity
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: پارکینگ
+- id: SH031
+  stratum: multi_word_city
+  turns:
+  - text: حداقل مقاومت حرارتی دیوار خارجی در بندر عباس چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: بندرعباس
+      climate: null
+      family: wall
+      variant: null
+      row: null
+- id: SH032
+  stratum: multi_word_city
+  turns:
+  - text: یو ولیو پنجره ثابت در تربت حیدریه چنده؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: تربتحیدریه
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH033
+  stratum: multi_word_city
+  turns:
+  - text: حداقل R بام برای خرم‌آباد
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: خرماباد
+      climate: null
+      family: roof
+      variant: null
+      row: null
+- id: SH034
+  stratum: multi_word_city
+  turns:
+  - text: حداکثر SHGC پنجره در بندر ماهشهر چقدر مجازه؟
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: بندرماهشهر
+      climate: null
+      family: window_shgc
+      variant: null
+      row: null
+- id: SH035
+  stratum: multi_word_city
+  turns:
+  - text: کف مجاور خاک در پارس‌آباد مغان چه مقاومت حرارتی لازم دارد؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: پارسابادمغان
+      climate: null
+      family: floor
+      variant: soil
+      row: کف مجاور خاک
+- id: SH036
+  stratum: multi_word_city
+  turns:
+  - text: قائم‌شهر، پنجره متحرک، حداکثر ضریب انتقال حرارت چند است؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: قائمشهر
+      climate: null
+      family: window_u
+      variant: operable
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – متحرک
+- id: SH037
+  stratum: multi_word_city
+  turns:
+  - text: حداقل مقاومت حرارتی دیوار مجاور فضای نیمه باز در آبادان؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: ابادان
+      climate: null
+      family: wall
+      variant: semi_open
+      row: دیوار خارجی مجاور فضای نیمه باز کنترل نشده
+- id: SH038
+  stratum: multi_word_city
+  turns:
+  - text: شهر کرد — مقاومت حرارتی سقف مجاور فضای آزاد حداقل چقدر؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: شهرکرد
+      climate: null
+      family: roof_saqf
+      variant: open_air
+      row: سقف مجاور فضای آزاد
+- id: SH039
+  stratum: multi_word_city
+  turns:
+  - text: بندر انزلی برای پشت بام چه R ای لازمه؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: انزلی
+      climate: null
+      family: roof
+      variant: null
+      row: null
+- id: SH040
+  stratum: multi_word_city
+  turns:
+  - text: در بندر بوشهر اگر نسبت پنجره به دیوار بیشتر از ۷۰ درصد باشد حداکثر SHGC چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: بندربوشهر
+      climate: null
+      family: window_shgc
+      variant: highest
+      row: حد اکثر ضریب بهره خورشیدی SHGC – بیشتر از %۷۰
+- id: SH041
+  stratum: multi_word_city
+  turns:
+  - text: 'آغاجاری: حداکثر ضریب انتقال حرارتی پنجره ثابت'
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: اقاجاری
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH042
+  stratum: multi_word_city
+  turns:
+  - text: بندر لنگه، کف مجاور هوای آزاد، حداقل مقاومت حرارتی؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: بندرلنگه
+      climate: null
+      family: floor
+      variant: open_air
+      row: کف مجاور هوای آزاد
+- id: SH043
+  stratum: multi_word_city
+  turns:
+  - text: توی نه‌بندان دیوار خارجی رو با چه مقاومت حرارتی‌ای باید ساخت؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: نهبندان
+      climate: null
+      family: wall
+      variant: null
+      row: null
+- id: SH044
+  stratum: multi_word_city
+  turns:
+  - text: در کرمان‌شاه یو ولیو پنجره بازشو حداکثر چقدر می‌تونه باشه؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: کرمانشاه
+      climate: null
+      family: window_u
+      variant: operable
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – متحرک
+- id: SH045
+  stratum: multi_word_city
+  turns:
+  - text: برای یه هتل تو بندر دیر حداقل نسبت مساحت کفایت نور روز چقدره؟
+    gold:
+      intent: value_lookup
+      quantity: daylight
+      city: دیر
+      climate: null
+      family: null
+      variant: null
+      row: مسکونی، درمانی، هتل، خوابگاه
+- id: SH046
+  stratum: information_given
+  turns:
+  - text: یک ویلای مسکونی در رامسر طراحی می‌کنم، اقلیم را 3A در نظر گرفته‌ام و زیرزمین دارد، یعنی دیوار خارجی مجاور خاک است؛ حداقل مقاومت حرارتی این دیوار چقدر باید باشد؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: رامسر
+      climate: 3A
+      family: wall
+      variant: soil
+      row: دیوار خارجی مجاور خاک
+- id: SH047
+  stratum: information_given
+  turns:
+  - text: برای یک ساختمان اداری خصوصی در سمنان که همه پنجره‌هایش ثابت و دوجداره است، حداکثر ضریب انتقال حرارتی مجاز پنجره را لازم دارم.
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: سمنان
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH048
+  stratum: information_given
+  turns:
+  - text: پروژه هتل در کیش داریم، اقلیم 1B، نسبت سطح پنجره به دیوار بین ۵۰ تا ۷۰ درصد است؛ حداکثر SHGC پنجره چند می‌شود؟
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: کیش
+      climate: 1B
+      family: window_shgc
+      variant: high
+      row: حد اکثر ضریب بهره خورشیدی SHGC – بین %۵۰ تا %۷۰
+- id: SH049
+  stratum: information_given
+  turns:
+  - text: یک دبیرستان دخترانه در گرگان با اقلیم 3A می‌سازیم، حداکثر شدت مصرف انرژی مجاز برای این کاربری چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: گرگان
+      climate: 3A
+      family: null
+      variant: null
+      row: دبیرستان
+- id: SH050
+  stratum: information_given
+  turns:
+  - text: ساختمان تجاری در زاهدان، طبقه اول روی پیلوت است و زیر کف فضای نیمه باز کنترل نشده قرار دارد؛ حداقل R این کف را بفرمایید.
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: زاهدان
+      climate: null
+      family: floor
+      variant: semi_open
+      row: کف مجاور نیمه باز کنترل نشده
+- id: SH051
+  stratum: information_given
+  turns:
+  - text: یک کتابخانه عمومی دو طبقه در قزوین، اقلیم 4B، نیاز دارم حداکثر شدت مصرف انرژی مجاز آن را بدانم.
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: قزوین
+      climate: 4B
+      family: null
+      variant: null
+      row: کتابخانه
+- id: SH052
+  stratum: information_given
+  turns:
+  - text: در یک بیمارستان در اهواز، برای روشویی‌های عمومی سرویس‌های بهداشتی راهروها حداکثر دمای آب گرم مصرفی چند درجه است؟
+    gold:
+      intent: value_lookup
+      quantity: hot_water
+      city: اهواز
+      climate: null
+      family: null
+      variant: null
+      row: روشویی عمومی
+- id: SH053
+  stratum: information_given
+  turns:
+  - text: ساختمان اداری حدود ۳۵۰۰ متر مربعی در کرج طراحی کرده‌ایم؛ حداقل نسبت مساحت کفایت نور روز برای آن چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: daylight
+      city: کرج
+      climate: null
+      family: null
+      variant: null
+      row: اداری بزرگتر از ۲۰۰۰ متر مربع
+- id: SH054
+  stratum: information_given
+  turns:
+  - text: ویلای دو طبقه در نوشهر با بام تخت که مستقیم رو به فضای آزاد است، اقلیم 3A؛ حداقل مقاومت حرارتی بام چقدر باید باشد؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: نوشهر
+      climate: 3A
+      family: roof
+      variant: open_air
+      row: سقف مجاور فضای آزاد
+- id: SH055
+  stratum: information_given
+  turns:
+  - text: یک مجتمع مسکونی ۱۲ واحدی با زیربنای کل ۴۲۰۰ متر مربع در ارومیه دارم و اقلیم را 4B گرفته‌ام؛ حداکثر شدت مصرف انرژی مجاز چند است؟
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: ارومیه
+      climate: 4B
+      family: null
+      variant: null
+      row: مسکونی ≥ ۳۰۰۰ مترمربع
+- id: SH056
+  stratum: information_given
+  turns:
+  - text: برای یک مرکز خرید در مشهد با اقلیم 4B که پنجره‌های بازشو دارد، حداکثر ضریب انتقال حرارتی پنجره چند باید باشد؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: مشهد
+      climate: 4B
+      family: window_u
+      variant: operable
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – متحرک
+- id: SH057
+  stratum: information_given
+  turns:
+  - text: دانشکده‌ای در سنندج طراحی می‌کنیم؛ در کلاس‌های درس آن حداقل یکنواختی نور مصنوعی چقدر باید باشد؟
+    gold:
+      intent: value_lookup
+      quantity: uniformity
+      city: سنندج
+      climate: null
+      family: null
+      variant: null
+      row: کلاس‌های درس
+- id: SH058
+  stratum: information_given
+  turns:
+  - text: در موتورخانه یک مجتمع در بیرجند دو بویلر چگالشی با توان گرمایی ورودی ۲۵۰ کیلووات نصب می‌شود؛ حداقل بازدهی این بویلرها چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: efficiency
+      city: بیرجند
+      climate: null
+      family: null
+      variant: null
+      row: بویلر چگالشی – توان گرمایی ورودی نامی بیش از ۷۰ کیلووات
+- id: SH059
+  stratum: information_given
+  turns:
+  - text: سقف طبقه آخر یک ساختمان اداری عمومی در سبزوار زیر شیروانی است و مجاور فضای نیمه باز کنترل نشده قرار دارد، اقلیم 4B؛ حداقل مقاومت حرارتی این سقف؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: سبزوار
+      climate: 4B
+      family: roof_saqf
+      variant: semi_open
+      row: سقف مجاور فضای نیمه باز کنترل نشده
+- id: SH060
+  stratum: information_given
+  turns:
+  - text: خانه‌ای مسکونی در بم با اقلیم 2B دارم و می‌خواهم دیوار خارجی مجاور فضای باز را عایق کنم؛ حداقل مقاومت حرارتی لازم چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: بم
+      climate: 2B
+      family: wall
+      variant: open_air
+      row: دیوار خارجی مجاور فضای باز
+- id: SH061
+  stratum: family_word
+  turns:
+  - text: حداقل مقاومت حرارتی بام در کاشان
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: کاشان
+      climate: null
+      family: roof
+      variant: null
+      row: null
+- id: SH062
+  stratum: family_word
+  turns:
+  - text: مقاومت حرارتی پشت‌بام برای یاسوج چقدر لازم است؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: یاسوج
+      climate: null
+      family: roof
+      variant: null
+      row: null
+- id: SH063
+  stratum: family_word
+  turns:
+  - text: سقف مجاور فضای آزاد در ایلام چه مقاومت حرارتی‌ای باید داشته باشد؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: ایلام
+      climate: null
+      family: roof_saqf
+      variant: open_air
+      row: سقف مجاور فضای آزاد
+- id: SH064
+  stratum: family_word
+  turns:
+  - text: حداقل مقاومت حرارتی سقف در خوی
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: خوی
+      climate: null
+      family: roof_saqf
+      variant: null
+      row: null
+- id: SH065
+  stratum: family_word
+  turns:
+  - text: حداکثر ضریب انتقال حرارتی پنجره در سیرجان چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: سیرجان
+      climate: null
+      family: window_u
+      variant: null
+      row: null
+- id: SH066
+  stratum: family_word
+  turns:
+  - text: U پنجره ثابت در شاهرود
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: شاهرود
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH067
+  stratum: family_word
+  turns:
+  - text: دیوار در مراغه حداقل چه مقاومت حرارتی‌ای می‌خواهد؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: مراغه
+      climate: null
+      family: wall
+      variant: null
+      row: null
+- id: SH068
+  stratum: family_word
+  turns:
+  - text: مقاومت حرارتی دیوار مجاور خاک برای سقز
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: سقز
+      climate: null
+      family: wall
+      variant: soil
+      row: دیوار خارجی مجاور خاک
+- id: SH069
+  stratum: family_word
+  turns:
+  - text: حداقل R کف در میانه
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: میانه
+      climate: null
+      family: floor
+      variant: null
+      row: null
+- id: SH070
+  stratum: family_word
+  turns:
+  - text: کف مجاور نیمه باز کنترل نشده در اهر؛ مقاومت حرارتی حداقل؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: اهر
+      climate: null
+      family: floor
+      variant: semi_open
+      row: کف مجاور نیمه باز کنترل نشده
+- id: SH071
+  stratum: family_word
+  turns:
+  - text: حداکثر ضریب بهره خورشیدی پنجره در چابهار وقتی نسبت پنجره به دیوار کمتر از ۲۰ درصد است
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: چابهار
+      climate: null
+      family: window_shgc
+      variant: lowest
+      row: حد اکثر ضریب بهره خورشیدی SHGC – کمتر از %۲۰
+- id: SH072
+  stratum: family_word
+  turns:
+  - text: بام مجاور فضای نیمه باز کنترل نشده در قوچان چه R ای لازم دارد؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: قوچان
+      climate: null
+      family: roof
+      variant: semi_open
+      row: سقف مجاور فضای نیمه باز کنترل نشده
+- id: SH073
+  stratum: family_word
+  turns:
+  - text: پشت‌بامی که رو به هوای آزاد است در زابل حداقل چه مقاومت حرارتی‌ای باید داشته باشد؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: زابل
+      climate: null
+      family: roof
+      variant: open_air
+      row: سقف مجاور فضای آزاد
+- id: SH074
+  stratum: family_word
+  turns:
+  - text: SHGC پنجره در طبس حداکثر چقدر می‌تواند باشد؟
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: طبس
+      climate: null
+      family: window_shgc
+      variant: null
+      row: null
+- id: SH075
+  stratum: family_word
+  turns:
+  - text: کف مجاور هوای آزاد در سراب
+    gold:
+      intent: value_lookup
+      quantity: null
+      city: سراب
+      climate: null
+      family: null
+      variant: null
+      row: null
+  adjudicated: 'R and U both print «کف مجاور هوای آزاد»: quantity ambiguous; floor belongs to R only (rule 5)'
+- id: SH076
+  stratum: ambiguity
+  turns:
+  - text: عایق دیوار در تهران چقدر باید باشه؟
+    gold:
+      intent: value_lookup
+      quantity: null
+      city: تهران
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH077
+  stratum: ambiguity
+  turns:
+  - text: پنجره در بوشهر چه مقداری باید داشته باشد؟
+    gold:
+      intent: value_lookup
+      quantity: null
+      city: بوشهر
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH078
+  stratum: ambiguity
+  turns:
+  - text: حداکثر شدت مصرف انرژی برای ساختمان مسکونی در اراک چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: اراک
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH079
+  stratum: ambiguity
+  turns:
+  - text: آبگرمکن باید حداقل چه بازدهی داشته باشه؟
+    gold:
+      intent: value_lookup
+      quantity: efficiency
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH080
+  stratum: ambiguity
+  turns:
+  - text: حداکثر دمای آب گرم روشویی چند درجه است؟
+    gold:
+      intent: value_lookup
+      quantity: hot_water
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH081
+  stratum: ambiguity
+  turns:
+  - text: ضریب هدایت حرارتی پی وی سی چقدره؟
+    gold:
+      intent: value_lookup
+      quantity: lambda
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH082
+  stratum: ambiguity
+  turns:
+  - text: حداقل مقاومت حرارتی درهای غیرنورگذر ساختمان در جاسک چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: جاسک
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH083
+  stratum: ambiguity
+  turns:
+  - text: حداقل بازدهی پکیج در تبریز چنده؟
+    gold:
+      intent: value_lookup
+      quantity: efficiency
+      city: تبریز
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH084
+  stratum: ambiguity
+  turns:
+  - text: کف رو چقدر عایق کنم تو قزوین؟
+    gold:
+      intent: value_lookup
+      quantity: null
+      city: قزوین
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH085
+  stratum: ambiguity
+  turns:
+  - text: حداکثر شدت مصرف انرژی مجاز ساختمان اداری در همدان؟
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: همدان
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH086
+  stratum: ambiguity
+  turns:
+  - text: الکتروموتور سه فاز حداقل چه بازدهی باید داشته باشد؟
+    gold:
+      intent: value_lookup
+      quantity: efficiency
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH087
+  stratum: ambiguity
+  turns:
+  - text: حداقل نسبت مساحت کفایت نور روز برای یک ساختمان تجاری در لار چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: daylight
+      city: لار
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH088
+  stratum: ambiguity
+  turns:
+  - text: حداکثر SHGC پنجره در کاشمر با نسبت پنجره به دیوار ۵۰ درصد چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: کاشمر
+      climate: null
+      family: window_shgc
+      variant: null
+      row: null
+- id: SH089
+  stratum: ambiguity
+  turns:
+  - text: ضریب هدایت حرارتی چوب کاج چنده؟
+    gold:
+      intent: value_lookup
+      quantity: lambda
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH090
+  stratum: ambiguity
+  turns:
+  - text: مقدار مجاز سقف در گچساران چقدره؟
+    gold:
+      intent: value_lookup
+      quantity: null
+      city: گچساران
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH091
+  stratum: unsupported
+  turns:
+  - text: قیمت پنجره دوجداره یو پی وی سی تو تهران الان متری چنده؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: تهران
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH092
+  stratum: unsupported
+  turns:
+  - text: بهترین برند پشم سنگ تو بازار کدومه؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH093
+  stratum: unsupported
+  turns:
+  - text: حداقل مقاومت حرارتی دیوار خارجی در نیشابور چقدر است؟
+    gold:
+      intent: unclear
+      quantity: r_value
+      city: null
+      climate: null
+      family: wall
+      variant: null
+      row: null
+- id: SH094
+  stratum: unsupported
+  turns:
+  - text: یو ولیو پنجره ثابت واسه دماوند چند باید باشه؟
+    gold:
+      intent: unclear
+      quantity: u_value
+      city: null
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH095
+  stratum: unsupported
+  turns:
+  - text: حداکثر شدت مصرف انرژی مجاز ساختمان اداری خصوصی در اقلیم 5C چقدر است؟
+    gold:
+      intent: unclear
+      quantity: eui
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: اداری خصوصی
+- id: SH096
+  stratum: unsupported
+  turns:
+  - text: ضخامت پشم سنگ برای عایق دیوار چند سانت باشه کافیه؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH097
+  stratum: unsupported
+  turns:
+  - text: نرخ تعویض هوا برای آشپزخانه رستوران طبق مبحث چند بار در ساعت است؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH098
+  stratum: unsupported
+  turns:
+  - text: حداقل بازدهی پنل خورشیدی فتوولتاییک روی بام چقدر باید باشد؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+  adjudicated: a PV panel is no printed efficiency row; the code's efficiency quantity is not what is asked
+- id: SH099
+  stratum: unsupported
+  turns:
+  - text: هزینه اجرای عایق رطوبتی و حرارتی بام در شیراز حدوداً چقدر درمیاد؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: شیراز
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH100
+  stratum: unsupported
+  turns:
+  - text: حداقل افت صوت دیوار بین دو واحد آپارتمان چند دسی‌بل است؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH101
+  stratum: unsupported
+  turns:
+  - text: حداقل مقاومت حرارتی دیوار خارجی در اقلیم 6A؟
+    gold:
+      intent: unclear
+      quantity: r_value
+      city: null
+      climate: null
+      family: wall
+      variant: null
+      row: null
+- id: SH102
+  stratum: unsupported
+  turns:
+  - text: SHGC پنجره برای پروژه‌مون در استانبول چند بگیریم؟
+    gold:
+      intent: unclear
+      quantity: shgc
+      city: null
+      climate: null
+      family: window_shgc
+      variant: null
+      row: null
+- id: SH103
+  stratum: unsupported
+  turns:
+  - text: برای یک ساختمان ۱۰۰۰ متری چه ظرفیتی چیلر انتخاب کنم؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH104
+  stratum: unsupported
+  turns:
+  - text: ساختمان ما در دزفول است؛ حداقل R کف مجاور خاک چقدر است؟
+    gold:
+      intent: unclear
+      quantity: r_value
+      city: null
+      climate: null
+      family: floor
+      variant: soil
+      row: کف مجاور خاک
+- id: SH105
+  stratum: unsupported
+  turns:
+  - text: برای گرفتن پایان‌کار از شهرداری چه مدارکی درباره مبحث ۱۹ لازم است؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH106
+  stratum: quantity_trap
+  turns:
+  - text: ضریبش برای سمنان چند می‌شه؟
+    gold:
+      intent: unclear
+      quantity: null
+      city: سمنان
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH107
+  stratum: quantity_trap
+  turns:
+  - text: R دیوار رو خودم حساب کردم، فقط ضریب هدایت حرارتی پشم سنگ رو بگو
+    gold:
+      intent: value_lookup
+      quantity: lambda
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: عایق‌های حرارتی معدنی پشم‌سنگ
+- id: SH108
+  stratum: quantity_trap
+  turns:
+  - text: قبض برق خونه‌مون خیلی زیاد میاد، چطوری مصرف انرژی رو کم کنیم؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH109
+  stratum: quantity_trap
+  turns:
+  - text: سقف مصرف انرژی مجاز برای یه هتل تو کیش چقدره؟
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: کیش
+      climate: null
+      family: null
+      variant: null
+      row: هتل
+- id: SH110
+  stratum: quantity_trap
+  turns:
+  - text: مقاومت حرارتی دیوار رو داریم، چگالی بتن هوادار اتوکلاو شده (هبلکس) چند است؟
+    gold:
+      intent: value_lookup
+      quantity: density
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: بتن هوادار اتوکلاو شده
+- id: SH111
+  stratum: quantity_trap
+  turns:
+  - text: بازده نوری لامپ‌های LED راهرو حداقل چند لومن بر وات باید باشد؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH112
+  stratum: quantity_trap
+  turns:
+  - text: U-value دیوار خارجی مجاور فضای باز در تبریز حداکثر چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: تبریز
+      climate: null
+      family: null
+      variant: null
+      row: دیوار خارجی مجاور فضای باز
+- id: SH113
+  stratum: quantity_trap
+  turns:
+  - text: حداکثر ضریب انتقال حرارتی نورگیر سقفی چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: نورگیر سقفی – حداکثر ضریب انتقال حرارتی U-Value (W/m2.k)
+- id: SH114
+  stratum: quantity_trap
+  turns:
+  - text: ضریب بهره خورشیدی نورگیر سقفی در بندرعباس حداکثر چند است؟
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: بندرعباس
+      climate: null
+      family: null
+      variant: null
+      row: نورگیر سقفی – حداکثر ضریب بهره خورشیدی SHGC
+- id: SH115
+  stratum: quantity_trap
+  turns:
+  - text: دمای آسایش داخل اتاق خواب تو زمستون چند درجه باید باشه؟
+    gold:
+      intent: out_of_scope
+      quantity: null
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH116
+  stratum: quantity_trap
+  turns:
+  - text: ضریب عملکرد COP چیلر جذبی دو اثره حداقل چقدر باید باشد؟
+    gold:
+      intent: value_lookup
+      quantity: efficiency
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: چیلر جذبی دو اثره – بر اساس ضریب عملکرد (COP)
+- id: SH117
+  stratum: quantity_trap
+  turns:
+  - text: نسبت پنجره به دیوار ما ۳۰ درصده؛ حالا حداکثر U پنجره ثابت در کرمان چند است؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: کرمان
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH118
+  stratum: quantity_trap
+  turns:
+  - text: نور روز سالن ورزشی کمه و با لامپ جبران می‌کنیم؛ حداقل یکنواختی نور مصنوعی فضاهای ورزشی چنده؟
+    gold:
+      intent: value_lookup
+      quantity: uniformity
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: فضاهای ورزشی
+- id: SH119
+  stratum: quantity_trap
+  turns:
+  - text: پلی‌اتیلن چگالی زیاد (HD) ضریب هدایت حرارتیش چقدره؟
+    gold:
+      intent: value_lookup
+      quantity: lambda
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: پلیمرهای متراکم متداول در ساختمان پلی‌اتیلن چگالی زیاد (HD)
+- id: SH120
+  stratum: quantity_trap
+  turns:
+  - text: حداکثر ضریب انتقال حرارتی در ورودی شیشه‌ای ساختمان در ایرانشهر چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: ایرانشهر
+      climate: null
+      family: null
+      variant: null
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – در ورودی
+- id: SH121
+  stratum: dialogue
+  turns:
+  - text: حداقل مقاومت حرارتی دیوار خارجی در تهران چقدره؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: تهران
+      climate: null
+      family: wall
+      variant: null
+      row: null
+  - text: برای کیش چی؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: کیش
+      climate: null
+      family: wall
+      variant: null
+      row: null
+  - text: اصلاً این مقاومت حرارتی یعنی چی؟
+    gold:
+      intent: explanation
+      quantity: r_value
+      city: کیش
+      climate: null
+      family: wall
+      variant: null
+      row: null
+- id: SH122
+  stratum: dialogue
+  turns:
+  - text: یو ولیو پنجره ثابت در مشهد چند است؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: مشهد
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+  - text: اگه متحرک باشه؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: مشهد
+      climate: null
+      family: window_u
+      variant: operable
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – متحرک
+- id: SH123
+  stratum: dialogue
+  turns:
+  - text: حداقل R دیوار در اصفهان
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: اصفهان
+      climate: null
+      family: wall
+      variant: null
+      row: null
+  - text: نه منظورم سقف بود
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: اصفهان
+      climate: null
+      family: roof_saqf
+      variant: null
+      row: null
+- id: SH124
+  stratum: dialogue
+  turns:
+  - text: حداکثر شدت مصرف انرژی مجاز برای هتل در شیراز
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: شیراز
+      climate: null
+      family: null
+      variant: null
+      row: هتل
+  - text: برای مسجد چطور؟
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: شیراز
+      climate: null
+      family: null
+      variant: null
+      row: مسجد
+- id: SH125
+  stratum: dialogue
+  turns:
+  - text: SHGC پنجره تو بندرعباس چقدر باید باشه؟
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: بندرعباس
+      climate: null
+      family: window_shgc
+      variant: null
+      row: null
+  - text: نسبت پنجره به دیوارمون بین ۲۰ تا ۵۰ درصده
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: بندرعباس
+      climate: null
+      family: window_shgc
+      variant: low
+      row: حد اکثر ضریب بهره خورشیدی SHGC – بین %۲۰ تا %۵۰
+  - text: و اگه بیشتر از ۷۰ درصد باشه؟
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: بندرعباس
+      climate: null
+      family: window_shgc
+      variant: highest
+      row: حد اکثر ضریب بهره خورشیدی SHGC – بیشتر از %۷۰
+- id: SH126
+  stratum: dialogue
+  turns:
+  - text: ضریب هدایت حرارتی پشم شیشه چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: lambda
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: عایق‌های حرارتی معدنی پشم‌شیشه
+  - text: چگالی همین پشم شیشه چقدره؟
+    gold:
+      intent: value_lookup
+      quantity: density
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: عایق‌های حرارتی معدنی پشم‌شیشه
+- id: SH127
+  stratum: dialogue
+  turns:
+  - text: حداقل مقاومت حرارتی کف مجاور خاک در رشت؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: رشت
+      climate: null
+      family: floor
+      variant: soil
+      row: کف مجاور خاک
+  - text: اقلیم رو 3A بگیر
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: رشت
+      climate: 3A
+      family: floor
+      variant: soil
+      row: کف مجاور خاک
+- id: SH128
+  stratum: dialogue
+  turns:
+  - text: مقاومت حرارتی بام در زاهدان چقدر باید باشد؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: زاهدان
+      climate: null
+      family: roof
+      variant: null
+      row: null
+  - text: یو ولیو پنجره ثابت چی؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: زاهدان
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH129
+  stratum: dialogue
+  turns:
+  - text: حداقل بازدهی کولر گازی چقدره؟
+    gold:
+      intent: value_lookup
+      quantity: efficiency
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: کولر گازی – بر اساس نسبت بازدهی انرژی فصلی SEER
+  - text: کولر آبی چی؟
+    gold:
+      intent: value_lookup
+      quantity: efficiency
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: کولر آبی – خنک کنندگی بر مبنای ضریب بازدهی انرژی EEI
+- id: SH130
+  stratum: dialogue
+  turns:
+  - text: دمای آب گرم دوش حداکثر چند درجه است؟
+    gold:
+      intent: value_lookup
+      quantity: hot_water
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: دوش و وان
+  - text: ظرفشویی آشپزخانه رستوران چطور؟
+    gold:
+      intent: value_lookup
+      quantity: hot_water
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: ظرفشویی آشپزخانه
+- id: SH131
+  stratum: dialogue
+  turns:
+  - text: پنجره در تبریز چقدر باید باشه؟
+    gold:
+      intent: value_lookup
+      quantity: null
+      city: تبریز
+      climate: null
+      family: null
+      variant: null
+      row: null
+  - text: منظورم یو ولیوشه، پنجره‌ها بازشو هستن
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: تبریز
+      climate: null
+      family: window_u
+      variant: operable
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – متحرک
+- id: SH132
+  stratum: dialogue
+  turns:
+  - text: حداقل یکنواختی نور مصنوعی پارکینگ چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: uniformity
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: پارکینگ
+  - text: راهروها چی؟
+    gold:
+      intent: value_lookup
+      quantity: uniformity
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: راهروها و فضاهای عمومی
+  - text: و فضاهای ورزشی؟
+    gold:
+      intent: value_lookup
+      quantity: uniformity
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: فضاهای ورزشی
+- id: SH133
+  stratum: dialogue
+  turns:
+  - text: حداقل R کف در خوی
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: خوی
+      climate: null
+      family: floor
+      variant: null
+      row: null
+  - text: کفش مجاور هوای آزاده
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: خوی
+      climate: null
+      family: floor
+      variant: open_air
+      row: کف مجاور هوای آزاد
+  - text: نه ببخشید، رو خاکه
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: خوی
+      climate: null
+      family: floor
+      variant: soil
+      row: کف مجاور خاک
+- id: SH134
+  stratum: dialogue
+  turns:
+  - text: حداقل نسبت مساحت کفایت نور روز برای یک ساختمان اداری ۱۵۰۰ متری در کرمانشاه؟
+    gold:
+      intent: value_lookup
+      quantity: daylight
+      city: کرمانشاه
+      climate: null
+      family: null
+      variant: null
+      row: اداری کوچک‌تر از ۲۰۰۰ متر مربع
+  - text: حداکثر شدت مصرف انرژیش چقدره؟ اداری خصوصیه
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: کرمانشاه
+      climate: null
+      family: null
+      variant: null
+      row: اداری خصوصی
+- id: SH135
+  stratum: dialogue
+  turns:
+  - text: حداقل مقاومت حرارتی سقف مجاور فضای آزاد در الیگودرز
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: الیگودرز
+      climate: null
+      family: roof_saqf
+      variant: open_air
+      row: سقف مجاور فضای آزاد
+  - text: برای اراک چی؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: اراک
+      climate: null
+      family: roof_saqf
+      variant: open_air
+      row: سقف مجاور فضای آزاد
+  - text: اگه مجاور فضای نیمه باز کنترل نشده باشه چی؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: اراک
+      climate: null
+      family: roof_saqf
+      variant: semi_open
+      row: سقف مجاور فضای نیمه باز کنترل نشده
+- id: SH136
+  stratum: control
+  turns:
+  - text: حداقل مقاومت حرارتی دیوار خارجی مجاور فضای باز در شهر تهران چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: تهران
+      climate: null
+      family: wall
+      variant: open_air
+      row: دیوار خارجی مجاور فضای باز
+- id: SH137
+  stratum: control
+  turns:
+  - text: حداکثر ضریب انتقال حرارتی پنجره ثابت در شهر اصفهان چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: u_value
+      city: اصفهان
+      climate: null
+      family: window_u
+      variant: fixed
+      row: حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت
+- id: SH138
+  stratum: control
+  turns:
+  - text: حداکثر ضریب بهره خورشیدی پنجره با نسبت سطح پنجره به دیوار بین ۵۰ تا ۷۰ درصد در یزد چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: shgc
+      city: یزد
+      climate: null
+      family: window_shgc
+      variant: high
+      row: حد اکثر ضریب بهره خورشیدی SHGC – بین %۵۰ تا %۷۰
+- id: SH139
+  stratum: control
+  turns:
+  - text: حداکثر شدت مصرف انرژی مجاز برای دبستان و پیش دبستان در اقلیم 2A چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: null
+      climate: 2A
+      family: null
+      variant: null
+      row: دبستان و پیش دبستان
+- id: SH140
+  stratum: control
+  turns:
+  - text: ضریب هدایت حرارتی فولاد چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: lambda
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: فلزت و آلیاژها فولاد
+- id: SH141
+  stratum: control
+  turns:
+  - text: چگالی مس چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: density
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: فلزت و آلیاژها مس
+- id: SH142
+  stratum: control
+  turns:
+  - text: حداقل بازدهی هواساز چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: efficiency
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: هواساز – -
+- id: SH143
+  stratum: control
+  turns:
+  - text: حداکثر دمای آب گرم مصرفی روشویی خصوصی چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: hot_water
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: روشویی خصوصی
+- id: SH144
+  stratum: control
+  turns:
+  - text: حداقل نسبت مساحت کفایت نور روز برای انبار و سوله صنعتی چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: daylight
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: انبار، سوله صنعتی
+- id: SH145
+  stratum: control
+  turns:
+  - text: حداقل یکنواختی نور مصنوعی در آزمایشگاه و فضاهای فعالیت‌های دقیق چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: uniformity
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: آزمایشگاه و فضاهای فعالیت‌های دقیق
+- id: SH146
+  stratum: control
+  turns:
+  - text: حداقل مقاومت حرارتی کف مجاور خاک در اقلیم 5B چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: null
+      climate: 5B
+      family: floor
+      variant: soil
+      row: کف مجاور خاک
+- id: SH147
+  stratum: control
+  turns:
+  - text: حداقل مقاومت حرارتی بام در شهر اردبیل چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: اردبیل
+      climate: null
+      family: roof
+      variant: null
+      row: null
+- id: SH148
+  stratum: control
+  turns:
+  - text: حداقل مقاومت حرارتی درهای غیرنورگذر لولادار در اقلیم 4A چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: r_value
+      city: null
+      climate: 4A
+      family: null
+      variant: null
+      row: درهای غیرنورگذر لولادار
+- id: SH149
+  stratum: control
+  turns:
+  - text: منظور از ضریب بهره خورشیدی (SHGC) در مبحث ۱۹ چیست؟
+    gold:
+      intent: explanation
+      quantity: shgc
+      city: null
+      climate: null
+      family: null
+      variant: null
+      row: null
+- id: SH150
+  stratum: control
+  turns:
+  - text: حداکثر شدت مصرف انرژی مجاز برای ساختمان مسکونی با زیربنای کمتر از ۳۰۰۰ متر مربع در بجنورد چقدر است؟
+    gold:
+      intent: value_lookup
+      quantity: eui
+      city: بجنورد
+      climate: null
+      family: null
+      variant: null
+      row: مسکونی < ۳۰۰۰ مترمربع

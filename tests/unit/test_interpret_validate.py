@@ -14,12 +14,14 @@ from tests.unit.test_natural1 import _engine
 
 from mabhas19.api import quantities as Q
 from mabhas19.api import wording as W
+from mabhas19.interpret import context as C
 from mabhas19.interpret import deterministic as D
 from mabhas19.interpret import prompt as P
 from mabhas19.interpret import schema as S
 from mabhas19.interpret.validate import Catalogue, grounded, norm, validate
 
 TEHRAN_WINDOW = "پنجره ثابت در تهران چه U-value ای باید داشته باشه؟"
+U_FIXED = "حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت"
 
 
 @cache
@@ -61,10 +63,12 @@ def _tehran(**over: Any) -> dict[str, Any]:
 # ---------------------------------------------------------------- schema and prompt
 
 
-def test_the_schema_has_no_value_row_or_table_field() -> None:
+def test_the_schema_has_no_value_table_or_answer_field() -> None:
     blob = json.dumps(S.JSON_SCHEMA)
-    for word in ('value"', "row", "table", "record", "answer"):
+    for word in ('value"', "table", "record", "answer", "label"):
         assert word not in blob.replace("u_value", "").replace("r_value", "")
+    # rows are refs into this question's context package, never a printed label
+    assert S.JSON_SCHEMA["properties"]["rows"]["items"]["required"] == ["ref", "span"]
 
 
 def test_the_variants_are_exactly_the_family_rows() -> None:
@@ -127,8 +131,9 @@ def test_a_correct_extraction_is_validated_by_both_readers() -> None:
         "city": "تهران",
         "family": "window_u",
         "variant": "fixed",
+        "row": U_FIXED,  # today's row reading (the AI returned no row ref)
     }
-    assert {f.origin for f in r.fields.values() if f.used} == {"both"}
+    assert {k for k, f in r.fields.items() if f.used and f.origin != "both"} == {"row"}
 
 
 @pytest.mark.parametrize(
@@ -349,3 +354,87 @@ def test_no_random_extraction_escapes_the_message_or_the_catalogues() -> None:
         for n in r.numbers:
             assert grounded(n, message)
     assert used_any > 100
+
+
+# ---------------------------------------------------------------- the row rule (context arms)
+
+
+def _ctx(message: str) -> Any:
+    return C.build(message, {}, _cat(), "structured")
+
+
+def _ref(pkg: Any, label: str) -> str:
+    return next(ref for ref, (_, lab) in pkg.rows.items() if lab == label)
+
+
+def _run_ctx(message: str, out: dict[str, Any]) -> Any:
+    pkg = _ctx(message)
+    return validate(message, S.parse(out), D.read(message, _cat()), _cat(), pkg), pkg
+
+
+def _wall(message: str, rows: list[dict[str, str]], **over: Any) -> dict[str, Any]:
+    base = {
+        "quantity": {"id": "r_value", "span": "مقاومت حرارتی"},
+        "city": {"text": "تبریز", "span": "تبریز"},
+        "family": {"id": "wall", "span": "دیوار"},
+        "rows": rows,
+        "unresolved_text": norm(message).split(),
+    }
+    base.update(over)
+    return _out(**base)
+
+
+SOIL = "دیوار خارجی مجاور خاک"
+
+
+def test_a_row_the_identity_index_agrees_with_is_validated() -> None:
+    message = "حداقل مقاومت حرارتی دیوار خارجی مجاور خاک در تبریز"
+    pkg = _ctx(message)
+    r, _ = _run_ctx(
+        message, _wall(message, [{"ref": _ref(pkg, SOIL), "span": "دیوار خارجی مجاور خاک"}])
+    )
+    assert r.fields["row"].status == "validated"
+    assert r.fields["row"].origin == "both"
+    assert r.used()["row"] == SOIL
+
+
+def test_a_row_only_the_ai_reads_is_a_suggestion() -> None:
+    message = "حداقل مقاومت حرارتی دیوار زیرزمین در تبریز"  # «زیرزمین»: not a printed word
+    pkg = _ctx(message)
+    r, _ = _run_ctx(message, _wall(message, [{"ref": _ref(pkg, SOIL), "span": "دیوار زیرزمین"}]))
+    assert r.fields["row"].status == "proposed"
+    assert "row" not in r.used()
+
+
+def test_a_row_ref_outside_the_package_or_the_quantity_is_rejected() -> None:
+    message = "حداقل مقاومت حرارتی دیوار خارجی مجاور خاک در تبریز"
+    pkg = _ctx(message)
+    r, _ = _run_ctx(message, _wall(message, [{"ref": "T9.r99", "span": "دیوار"}]))
+    assert any("not a row of this question's context" in x for x in r.field_rejections)
+    wood = next(
+        ref for ref, (d, _) in pkg.rows.items() if d.endswith("material_thermal_properties")
+    )
+    r, _ = _run_ctx(message, _wall(message, [{"ref": wood, "span": "تبریز"}]))
+    assert any("not a row of the reading's quantity" in x for x in r.field_rejections)
+    assert r.used().get("row") == SOIL  # today's row reading stands
+
+
+def test_several_rows_are_never_chosen() -> None:
+    message = "حداقل مقاومت حرارتی دیوار در تبریز"
+    pkg = _ctx(message)
+    refs = [
+        {"ref": ref, "span": "دیوار"}
+        for ref, (_, lab) in pkg.rows.items()
+        if lab.startswith("دیوار")
+    ]
+    assert len(refs) == 3
+    r, _ = _run_ctx(message, _wall(message, refs))
+    assert "row" not in r.used()
+    assert any("more than one" in x for x in r.field_rejections)
+
+
+def test_row_refs_are_ids_not_numbers_the_ai_wrote() -> None:
+    message = "حداقل مقاومت حرارتی دیوار خارجی مجاور خاک در تبریز"
+    pkg = _ctx(message)
+    r, _ = _run_ctx(message, _wall(message, [{"ref": _ref(pkg, SOIL), "span": "مجاور خاک"}]))
+    assert r.rejected == ""

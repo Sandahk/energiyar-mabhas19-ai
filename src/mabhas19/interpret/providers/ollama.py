@@ -39,18 +39,22 @@ class OllamaExtractor:
         self.settings = settings
         self._post = transport or urllib_transport
 
-    def body(self, message: str, previous: dict[str, str] | None = None) -> dict[str, Any]:
+    def body(
+        self, message: str, previous: dict[str, str] | None = None, context: str | None = None
+    ) -> dict[str, Any]:
         return {
             "model": self.settings.model,
-            "messages": P.messages(message, previous),
+            "messages": P.messages(message, previous, context=context),
             "format": S.JSON_SCHEMA,
             "stream": False,
             "options": {"temperature": self.settings.temperature},
         }
 
-    def extract(self, message: str, previous: dict[str, str] | None = None) -> ProviderResult:
+    def extract(
+        self, message: str, previous: dict[str, str] | None = None, context: str | None = None
+    ) -> ProviderResult:
         url = f"{self.settings.host.rstrip('/')}/api/chat"
-        body = self.body(message, previous)
+        body = self.body(message, previous, context)
         status, payload, latency = timed(lambda: self._post(url, {}, body, self.settings.timeout_s))
         if status != 200 or not isinstance(payload, dict):
             return ProviderResult(None, latency, status, error=f"HTTP {status}")

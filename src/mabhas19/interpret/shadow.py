@@ -7,12 +7,16 @@ committed).
     version, thresholds). An existing manifest is never re-frozen. No network.
 ``python -m mabhas19.interpret.shadow baseline``
     today's deterministic reader over the set, scored. No network.
+``python -m mabhas19.interpret.shadow context-audit``
+    the context packages of the structured (A), combined (C) and prose (B) arms over the set:
+    whether the gold quantity / family / row / city is present, and the package sizes. No model,
+    no network.
 ``python -m mabhas19.interpret.shadow run --provider cloudflare --model M --allow-external
---free-plan-confirmed [--no-json-mode] [--max-calls N]`` / ``--provider ollama --model M
---allow-local``
+--free-plan-confirmed --arm schema|structured|combined [--no-json-mode] [--max-calls N]`` /
+``--provider ollama --model M --allow-local --arm ...``
     one extractor call per turn not yet recorded (a recorded turn is never called again);
     refuses unless the manifest verifies. Shadow only.
-``python -m mabhas19.interpret.shadow score --records PATH``
+``python -m mabhas19.interpret.shadow score --records PATH --arm ARM``
     re-validates the stored outputs and applies the frozen decision rule. No network.
 """
 
@@ -32,13 +36,15 @@ from typing import Any
 import yaml
 
 from mabhas19.core.paths import DATA_DIR, EVAL_DIR
+from mabhas19.interpret import context as C
 from mabhas19.interpret import deterministic as D
 from mabhas19.interpret import metrics as M
 from mabhas19.interpret import prompt as P
 from mabhas19.interpret import schema as S
+from mabhas19.interpret.catalogue import Catalogue
 from mabhas19.interpret.providers import Ledger, ProviderResult, QuotaError, Recorder
 from mabhas19.interpret.state import ConversationState, apply
-from mabhas19.interpret.validate import FIELDS, Catalogue, Reading, validate
+from mabhas19.interpret.validate import FIELDS, Reading, validate
 
 SET = EVAL_DIR / "interpret" / "shadow1.yaml"
 MANIFEST = EVAL_DIR / "interpret" / "shadow1_manifest.yaml"
@@ -118,6 +124,7 @@ def manifest_frozen(cat: Catalogue) -> bool:
         and m.get("set_sha256") == sha256(SET)
         and m.get("prompt_hash") == P.prompt_hash()
         and m.get("schema_version") == S.SCHEMA_VERSION
+        and m.get("context_version") == C.CONTEXT_VERSION
         and load_set(SET, cat)
     )
 
@@ -138,6 +145,18 @@ def freeze(cat: Catalogue) -> dict[str, Any]:
         "prompt_version": P.PROMPT_VERSION,
         "prompt_hash": P.prompt_hash(),
         "schema_version": S.SCHEMA_VERSION,
+        "context_version": C.CONTEXT_VERSION,
+        "context_caps": {
+            "quantities": C.MAX_QUANTITIES,
+            "tables": C.MAX_TABLES,
+            "rows": C.MAX_ROWS,
+            "small_table": C.SMALL_TABLE,
+            "cities": C.MAX_CITIES,
+            "snippets": C.MAX_SNIPPETS,
+            "snippet_chars": C.SNIPPET_CHARS,
+            "chars": C.MAX_CHARS,
+        },
+        "arms": list(C.ARMS),
         "thresholds": M.THRESHOLDS,
         "providers": {
             "cloudflare": "free plan only; models from interpret.providers.cloudflare.APPROVED",
@@ -148,16 +167,26 @@ def freeze(cat: Catalogue) -> dict[str, Any]:
     return manifest
 
 
-Extract = Callable[[str, dict[str, str]], ProviderResult | None]
+Extract = Callable[[str, dict[str, str], str | None, str], ProviderResult | None]
 
 
-def run_cases(cases: list[Case], cat: Catalogue, extract: Extract | None) -> Iterator[M.TurnScore]:
-    """Every turn of every case through (extractor ->) validator -> state, scored."""
+def run_cases(
+    cases: list[Case],
+    cat: Catalogue,
+    extract: Extract | None,
+    arm: C.Arm = "schema",
+    retriever: Any = None,
+) -> Iterator[M.TurnScore]:
+    """Every turn of every case through context package -> (extractor ->) validator -> state,
+    scored. ``extract(text, previous, context_json, key)``; ``None``: today's reader only."""
     for case in cases:
         state = ConversationState()
         for i, turn in enumerate(case.turns, 1):
             det = D.read(turn.text, cat)
-            result = extract(turn.text, state.engine_slots()) if extract else None
+            pkg = C.build(turn.text, state.engine_slots(), cat, arm, retriever)
+            ctx = pkg.json() if pkg.data else None
+            key = f"{case.id}#{i}"
+            result = extract(turn.text, state.engine_slots(), ctx, key) if extract else None
             ai, failed, latency = None, False, None
             if result is not None:
                 latency = result.latency_s
@@ -168,11 +197,12 @@ def run_cases(cases: list[Case], cat: Catalogue, extract: Extract | None) -> Ite
                         ai = S.parse(result.raw)
                     except S.ParseError:
                         ai = None
-            reading: Reading = validate(turn.text, ai, det, cat)
+            reading: Reading = validate(turn.text, ai, det, cat, pkg if pkg.data else None)
             state = apply(state, reading)
             yield M.score_turn(
                 case.id, i, case.stratum, state, turn.gold, cat,
                 rejected=reading.rejected if extract else "", latency_s=latency, failed=failed,
+                package=pkg if pkg.data else None,
             )  # fmt: skip
 
 
@@ -188,31 +218,39 @@ def _recorded(rec: Recorder, key: str) -> ProviderResult | None:
                           dict(r.get("usage") or {}), str(r.get("error") or ""))  # fmt: skip
 
 
-def _record(r: ProviderResult) -> dict[str, Any]:
+def _record(r: ProviderResult, context_sha: str) -> dict[str, Any]:
     return {
         "raw": r.raw,
         "latency_s": r.latency_s,
         "status": r.status,
         "usage": r.usage,
         "error": r.error,
+        "context_sha256": context_sha,
     }
 
 
-def _catalogue() -> Catalogue:
+def _engine_parts() -> tuple[Catalogue, Any]:
     from mabhas19.api.engine import load_engine  # noqa: PLC0415
 
-    return Catalogue.from_store(load_engine("hybrid").store)
+    engine = load_engine("hybrid")
+    return Catalogue.from_store(engine.store), engine.retriever
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: PLR0912, PLR0915
+def records_path(provider: str, model: str, arm: str) -> Path:
+    return RUN_DIR / f"{provider}_{_safe(model)}_{arm}.jsonl"
+
+
+def main(argv: list[str] | None = None) -> int:  # noqa: PLR0915
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     ap = argparse.ArgumentParser(prog="mabhas19.interpret.shadow")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("freeze")
     sub.add_parser("baseline")
+    sub.add_parser("context-audit")
     run = sub.add_parser("run")
     run.add_argument("--provider", choices=("cloudflare", "ollama"), required=True)
     run.add_argument("--model", required=True)
+    run.add_argument("--arm", choices=("schema", "structured", "combined"), required=True)
     run.add_argument("--allow-external", action="store_true")
     run.add_argument("--allow-local", action="store_true")
     run.add_argument("--free-plan-confirmed", action="store_true")
@@ -221,8 +259,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: PLR0912, PLR0915
     run.add_argument("--max-calls-per-day", type=int, default=400)
     score = sub.add_parser("score")
     score.add_argument("--records", type=Path, required=True)
+    score.add_argument("--arm", choices=("schema", "structured", "combined"), required=True)
+    score.add_argument("--compare", type=Path, help="schema-only records, for 'context helps'")
     args = ap.parse_args(argv)
-    cat = _catalogue()
+    cat, retriever = _engine_parts()
     if args.cmd == "freeze":
         print(json.dumps(freeze(cat), ensure_ascii=False, indent=1))
         return 0
@@ -233,6 +273,14 @@ def main(argv: list[str] | None = None) -> int:  # noqa: PLR0912, PLR0915
     det_report = M.report(run_cases(cases, cat, None))
     if args.cmd == "baseline":
         print(json.dumps(det_report.to_dict(), ensure_ascii=False, indent=1))
+        return 0
+    if args.cmd == "context-audit":
+        out = {
+            arm: M.report(run_cases(cases, cat, None, arm, retriever)).to_dict()
+            for arm in ("structured", "combined", "prose")
+        }
+        print(json.dumps({a: {k: v[k] for k in ("context_present", "chars_mean", "chars_max")}
+                          for a, v in out.items()}, ensure_ascii=False, indent=1))  # fmt: skip
         return 0
     if args.cmd == "run":
         from mabhas19.interpret.providers import cloudflare as CF  # noqa: PLC0415
@@ -250,50 +298,54 @@ def main(argv: list[str] | None = None) -> int:  # noqa: PLR0912, PLR0915
             )
         else:
             extractor = OL.OllamaExtractor(OL.Settings(args.model), allow_local=args.allow_local)
-        path = RUN_DIR / f"{args.provider}_{_safe(args.model)}.jsonl"
+        path = records_path(args.provider, args.model, args.arm)
         rec = Recorder(path)
         calls = 0
+
+        def recording(
+            text: str, previous: dict[str, str], ctx: str | None, key: str
+        ) -> ProviderResult | None:
+            nonlocal calls
+            if rec.get(key) is None:  # a recorded turn is never called again
+                r = extractor.extract(text, previous, ctx)
+                calls += 1
+                sha = hashlib.sha256((ctx or "").encode("utf-8")).hexdigest()
+                rec.put(key, _record(r, sha))
+            return _recorded(rec, key)
+
         try:
-            for case in cases:
-                state = ConversationState()
-                for i, turn in enumerate(case.turns, 1):
-                    key = f"{case.id}#{i}"
-                    if rec.get(key) is None:
-                        r = extractor.extract(turn.text, state.engine_slots())
-                        calls += 1
-                        rec.put(key, _record(r))
-                    stored = _recorded(rec, key)
-                    ai = None
-                    if stored is not None and stored.raw is not None:
-                        try:
-                            ai = S.parse(stored.raw)
-                        except S.ParseError:
-                            ai = None
-                    state = apply(state, validate(turn.text, ai, D.read(turn.text, cat), cat))
+            for _ in run_cases(cases, cat, recording, args.arm, retriever):
+                pass
         except QuotaError as exc:
             print(f"stopped: {exc} (recorded turns are kept; continue after 00:00 UTC)")
         print(f"{calls} calls; records: {path}")
         return 0
-    rec = Recorder(args.records)
-    keyed: dict[str, ProviderResult | None] = {}
-    for case in cases:
-        for i, _ in enumerate(case.turns, 1):
-            keyed[f"{case.id}#{i}"] = _recorded(rec, f"{case.id}#{i}")
-    missing = [k for k, v in keyed.items() if v is None]
-    if missing:
-        print(f"{len(missing)} turns not recorded (e.g. {missing[:5]}): run first")
-        return 2
-    order = iter(keyed.values())
 
-    def from_records(text: str, previous: dict[str, str]) -> ProviderResult | None:
-        return next(order)
+    def replay(rec: Recorder) -> Extract:
+        def from_records(
+            text: str, previous: dict[str, str], ctx: str | None, key: str
+        ) -> ProviderResult | None:
+            got = _recorded(rec, key)
+            if got is None:
+                raise SystemExit(f"{key} not recorded: run first")
+            stored = (rec.get(key) or {}).get("context_sha256")
+            if stored != hashlib.sha256((ctx or "").encode("utf-8")).hexdigest():
+                raise SystemExit(f"{key}: the context package changed since the run")
+            return got
 
-    ai_report = M.report(run_cases(cases, cat, from_records))
+        return from_records
+
+    ai_report = M.report(run_cases(cases, cat, replay(Recorder(args.records)), args.arm, retriever))
     frozen = yaml.safe_load(MANIFEST.read_text("utf-8"))["thresholds"]  # never the live ones
     fails = M.check(ai_report, det_report, frozen)
-    print(json.dumps({"ai": ai_report.to_dict(), "deterministic": det_report.to_dict(),
-                      "decision": "PASS" if not fails else "FAIL", "failed": fails},
-                     ensure_ascii=False, indent=1))  # fmt: skip
+    result: dict[str, Any] = {"ai": ai_report.to_dict(), "deterministic": det_report.to_dict()}
+    if args.compare is not None:
+        base = M.report(run_cases(cases, cat, replay(Recorder(args.compare)), "schema", retriever))
+        result["schema_only"] = base.to_dict()
+        result["context_helps"] = M.context_helps(ai_report, base, frozen) or "yes"
+    result["decision"] = "PASS" if not fails else "FAIL"
+    result["failed"] = fails
+    print(json.dumps(result, ensure_ascii=False, indent=1))
     return 0 if not fails else 1
 
 

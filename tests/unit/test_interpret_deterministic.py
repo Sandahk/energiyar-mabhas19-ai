@@ -63,7 +63,28 @@ def _used(q: str) -> dict[str, str]:
     ],
 )
 def test_todays_reading(question: str, expected: dict[str, str]) -> None:
-    assert _used(question) == expected
+    used = _used(question)
+    row = used.pop("row", None)
+    assert used == expected
+    if row is not None:  # today's row: the one row the identity index says the text names
+        assert row in _cat().row_labels(used.get("quantity"))
+
+
+@pytest.mark.parametrize(
+    ("question", "row"),
+    [
+        (
+            "پنجره ثابت در تهران چه U-value ای باید داشته باشه؟",
+            "حداکثر ضریب انتقال حرارتی U-Value (W/m2.k) – ثابت",
+        ),
+        ("حداقل مقاومت حرارتی دیوار خارجی مجاور خاک در تبریز", "دیوار خارجی مجاور خاک"),
+        ("حداقل R کف مجاور خاک", "کف مجاور خاک"),
+        ("حداقل مقاومت حرارتی دیوار در تبریز", None),  # three wall rows: none named exactly
+        ("حداکثر SHGC پنجره در کیش", None),  # bands named by numbers only: never by words
+    ],
+)
+def test_todays_row_reading(question: str, row: str | None) -> None:
+    assert _used(question).get("row") == row
 
 
 def test_a_follow_up_is_marked_as_referring_to_the_previous_question() -> None:
@@ -169,7 +190,7 @@ def test_the_runner_scores_the_state_and_a_dialogue_keeps_its_slots(tmp_path: Pa
     assert det.per_field["variant"]["correct"] == 3  # carried into the follow-up
     assert det.invalid == 0
 
-    def broken(text: str, previous: dict[str, str]) -> ProviderResult:
+    def broken(text: str, previous: dict[str, str], ctx: str | None, key: str) -> ProviderResult:
         return ProviderResult(None, 0.2, 500, error="HTTP 500")  # every call fails
 
     ai = M.report(SH.run_cases(cases, _cat(), broken))
@@ -180,10 +201,16 @@ def test_the_runner_scores_the_state_and_a_dialogue_keeps_its_slots(tmp_path: Pa
 
 
 def test_the_decision_rule_fails_on_any_wrong_used_value() -> None:
-    t = M.TurnScore("X", 1, "control", {"quantity": "u_value", "city": None, "climate": None,
-                                         "family": None, "variant": None},
-                    {"quantity": "r_value", "city": None, "climate": None, "family": None,
-                     "variant": None}, {}, [])  # fmt: skip
+    empty = dict.fromkeys(("city", "climate", "family", "variant", "row"))
+    t = M.TurnScore(
+        "X",
+        1,
+        "control",
+        {"quantity": "u_value", **empty},
+        {"quantity": "r_value", **empty},
+        {},
+        [],
+    )
     r = M.report([t])
     assert r.per_field["quantity"]["wrong"] == 1
     assert any("quantity: 1 wrong" in f for f in M.check(r, r, M.THRESHOLDS))

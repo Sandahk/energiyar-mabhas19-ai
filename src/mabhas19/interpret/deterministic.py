@@ -14,7 +14,8 @@ from mabhas19.api import quantities as Q
 from mabhas19.api import wording as W
 from mabhas19.api.cities import city_key
 from mabhas19.interpret import schema as S
-from mabhas19.interpret.validate import FILLERS, Catalogue, norm, words
+from mabhas19.interpret.catalogue import Catalogue
+from mabhas19.interpret.validate import FILLERS, norm, words
 
 MAX_CITY_WORDS = 3
 _FOLLOW = re.compile(r"^(?:و\s+)?(?:برای|واسه|در|تو|توی)?\s*\S+(?:\s+\S+){0,2}\s+(?:چی|چطور)$")
@@ -30,7 +31,7 @@ def _quantity(text: str) -> S.Span | None:
     return S.Span(q.id, text[start:end])
 
 
-def _cities(text: str, cat: Catalogue) -> list[tuple[str, str]]:
+def cities_written(text: str, cat: Catalogue) -> list[tuple[str, str]]:
     """Whole certified names written in ``text`` (longest first, as the orchestration reads),
     as (written phrase, printed catalogue name)."""
     ws = [w for w in words(text) if not w[0].isdigit()]
@@ -60,7 +61,7 @@ def read(message: str, cat: Catalogue) -> S.Extraction:
     text = W.letters(message)
     quantity = _quantity(text)
     qid = quantity.value if quantity else None
-    cities = _cities(text, cat)
+    cities = cities_written(text, cat)
     city = S.Span(cities[0][1], cities[0][0]) if len(cities) == 1 else None
     codes = sorted({f"{a}{b.upper()}" for a, b in Q._CODE.findall(norm(text))})
     climate = S.Span(codes[0], codes[0]) if len(codes) == 1 else None

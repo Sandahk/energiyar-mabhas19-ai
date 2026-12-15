@@ -16,7 +16,7 @@ from typing import Any
 from mabhas19.api import quantities as Q
 from mabhas19.api import wording as W
 
-SCHEMA_VERSION = "interpret-extraction-1"
+SCHEMA_VERSION = "interpret-extraction-2"  # + rows (context package refs)
 INTENTS = ("value_lookup", "explanation", "out_of_scope", "unclear")
 QUANTITY_IDS: tuple[str, ...] = tuple(q.id for q in Q.QUANTITIES)
 MODIFIER_KINDS = ("variant", "condition", "use", "rating", "area")
@@ -35,42 +35,41 @@ FAMILY_IDS: tuple[str, ...] = tuple(f.name for f in W.FAMILIES)
 @dataclass(frozen=True)
 class Variant:
     """One printed row of a family, named by a closed id. ``words``: printed words of that row
-    that ground it literally in a message (rule 6); ``hint``: a short Persian gloss for the
-    prompt (never shown as an answer)."""
+    that ground it literally in a message (rule 6). No authored gloss: the context arm shows the
+    printed row itself."""
 
     id: str
     row: str
     words: tuple[str, ...]
-    hint: str
 
 
-_FIXED = Variant("fixed", W._U_ROWS[0], ("ثابت",), "ثابت، بدون بخش بازشو")
-_OPERABLE = Variant("operable", W._U_ROWS[1], ("متحرک",), "متحرک، بازشو")
+_FIXED = Variant("fixed", W._U_ROWS[0], ("ثابت",))
+_OPERABLE = Variant("operable", W._U_ROWS[1], ("متحرک",))
 _ROOF = (
-    Variant("open_air", W._ROOF_ROWS[0], ("فضای آزاد",), "مجاور فضای آزاد"),
-    Variant("semi_open", W._ROOF_ROWS[1], ("نیمه باز",), "مجاور فضای نیمه باز کنترل نشده"),
+    Variant("open_air", W._ROOF_ROWS[0], ("فضای آزاد",)),
+    Variant("semi_open", W._ROOF_ROWS[1], ("نیمه باز",)),
 )
 VARIANTS: dict[str, tuple[Variant, ...]] = {
     "window_u": (_FIXED, _OPERABLE),
     # SHGC bands: ids carry no digits (rule 7 rejects any number not written by the user), and
     # no word grounds a band (it depends on the written ratio): always a suggestion
     "window_shgc": (
-        Variant("lowest", W._SHGC_ROWS[0], (), "نسبت پنجره کمتر از بیست درصد"),
-        Variant("low", W._SHGC_ROWS[1], (), "نسبت پنجره بین بیست تا پنجاه درصد"),
-        Variant("high", W._SHGC_ROWS[2], (), "نسبت پنجره بین پنجاه تا هفتاد درصد"),
-        Variant("highest", W._SHGC_ROWS[3], (), "نسبت پنجره بیشتر از هفتاد درصد"),
+        Variant("lowest", W._SHGC_ROWS[0], ()),
+        Variant("low", W._SHGC_ROWS[1], ()),
+        Variant("high", W._SHGC_ROWS[2], ()),
+        Variant("highest", W._SHGC_ROWS[3], ()),
     ),
     "roof": _ROOF,
     "roof_saqf": _ROOF,
     "wall": (
-        Variant("open_air", W._WALL_ROWS[0], ("فضای باز",), "مجاور فضای باز"),
-        Variant("semi_open", W._WALL_ROWS[1], ("نیمه باز",), "مجاور فضای نیمه باز کنترل نشده"),
-        Variant("soil", W._WALL_ROWS[2], ("خاک",), "مجاور خاک"),
+        Variant("open_air", W._WALL_ROWS[0], ("فضای باز",)),
+        Variant("semi_open", W._WALL_ROWS[1], ("نیمه باز",)),
+        Variant("soil", W._WALL_ROWS[2], ("خاک",)),
     ),
     "floor": (
-        Variant("open_air", W._FLOOR_ROWS[0], ("هوای آزاد",), "مجاور هوای آزاد"),
-        Variant("semi_open", W._FLOOR_ROWS[1], ("نیمه باز",), "مجاور نیمه باز کنترل نشده"),
-        Variant("soil", W._FLOOR_ROWS[2], ("خاک",), "مجاور خاک"),
+        Variant("open_air", W._FLOOR_ROWS[0], ("هوای آزاد",)),
+        Variant("semi_open", W._FLOOR_ROWS[1], ("نیمه باز",)),
+        Variant("soil", W._FLOOR_ROWS[2], ("خاک",)),
     ),
 }
 VARIANT_IDS: tuple[str, ...] = tuple(sorted({v.id for vs in VARIANTS.values() for v in vs}))
@@ -114,6 +113,7 @@ class Extraction:
     numbers: tuple[Number, ...] = ()
     unresolved_text: tuple[str, ...] = ()
     refers_to_previous: bool = False
+    rows: tuple[Span, ...] = ()  # value: a row ref of the context package
     raw: dict[str, Any] = field(default_factory=dict, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
@@ -132,6 +132,7 @@ class Extraction:
             "numbers": [{"text": n.text, "unit": n.unit} for n in self.numbers],
             "unresolved_text": list(self.unresolved_text),
             "refers_to_previous": self.refers_to_previous,
+            "rows": [{"ref": r.value, "span": r.span} for r in self.rows],
         }
 
 
@@ -182,6 +183,15 @@ JSON_SCHEMA: dict[str, Any] = {
         },
         "unresolved_text": {"type": "array", "items": {"type": "string"}},
         "refers_to_previous": {"type": "boolean"},
+        "rows": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"ref": {"type": "string"}, "span": {"type": "string"}},
+                "required": ["ref", "span"],
+                "additionalProperties": False,
+            },
+        },
     },
     "required": [
         "intent",
@@ -193,6 +203,7 @@ JSON_SCHEMA: dict[str, Any] = {
         "numbers",
         "unresolved_text",
         "refers_to_previous",
+        "rows",
     ],
     "additionalProperties": False,
 }
@@ -263,6 +274,11 @@ def parse(raw: str | dict[str, Any]) -> Extraction:  # noqa: PLR0912
     unresolved = d.get("unresolved_text") or []
     if not isinstance(unresolved, list):
         raise ParseError("unresolved_text: not a list")
+    rows = []
+    for r in d.get("rows") or []:
+        if not isinstance(r, dict) or set(r) != {"ref", "span"}:
+            raise ParseError("row: expected exactly {ref, span}")
+        rows.append(Span(_str(r["ref"], "row.ref"), _str(r["span"], "row.span")))
     refers = d.get("refers_to_previous", False)
     if not isinstance(refers, bool):
         raise ParseError("refers_to_previous: not a boolean")
@@ -276,5 +292,6 @@ def parse(raw: str | dict[str, Any]) -> Extraction:  # noqa: PLR0912
         numbers=tuple(numbers),
         unresolved_text=tuple(_str(u, "unresolved_text") for u in unresolved),
         refers_to_previous=refers,
+        rows=tuple(rows),
         raw=d,
     )

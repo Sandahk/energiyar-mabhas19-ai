@@ -24,24 +24,22 @@ Nothing here reads a value or a row of a table, and nothing here calls a model.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
 from mabhas19.api import quantities as Q
 from mabhas19.api import wording as W
-from mabhas19.api.cities import catalogue as city_catalogue
 from mabhas19.api.cities import city_key
-from mabhas19.generation import options as O
 from mabhas19.interpret import schema as S
+from mabhas19.interpret.catalogue import Catalogue
 
 if TYPE_CHECKING:
-    from mabhas19.retrieval.structured import StructuredStore
+    from mabhas19.interpret.context import Package
 
 Status = Literal["validated", "proposed", "conflict", "rejected", "absent"]
 Origin = Literal["both", "ai", "deterministic", "none"]
-CLIMATE = "climate_class"
-FIELDS = ("quantity", "city", "climate", "family", "variant")
+FIELDS = ("quantity", "city", "climate", "family", "variant", "row")
 # value-request, question and politeness words that need no field (rule 8)
 FILLERS = (
     Q.FILLERS
@@ -100,32 +98,6 @@ def grounded(span: str, message: str) -> bool:
 
 
 @dataclass(frozen=True)
-class Catalogue:
-    """The certified vocabularies the validator checks against (built from the store once)."""
-
-    city_names: Mapping[str, str]  # catalogue key -> printed name
-    climate_codes: Mapping[str, frozenset[str]]  # climate table -> printed codes
-
-    @property
-    def city_keys(self) -> frozenset[str]:
-        return frozenset(self.city_names)
-
-    @classmethod
-    def from_store(cls, store: StructuredStore) -> Catalogue:
-        tables = {q.climate_table for q in Q.QUANTITIES if q.climate_table}
-        return cls(
-            {e.key: e.name for e in city_catalogue(store)},
-            {t: frozenset(O.printed_options(store, t, CLIMATE)) for t in sorted(tables)},
-        )
-
-    def codes_for(self, quantity_id: str | None) -> frozenset[str]:
-        q = Q.BY_ID.get(quantity_id or "")
-        if q is not None and q.climate_table:
-            return self.climate_codes.get(q.climate_table, frozenset())
-        return frozenset().union(*self.climate_codes.values())
-
-
-@dataclass(frozen=True)
 class FieldResult:
     """One field after validation: the value used (if validated), and why."""
 
@@ -164,11 +136,14 @@ class Reading:
 
 
 def _strings(x: Any) -> Iterator[str]:
+    """Every string of the output, except context-package row refs («T1.r3»: ids, not numbers
+    the AI wrote)."""
     if isinstance(x, str):
         yield x
     elif isinstance(x, dict):
-        for v in x.values():
-            yield from _strings(v)
+        for k, v in x.items():
+            if k != "ref":
+                yield from _strings(v)
     elif isinstance(x, list):
         for v in x:
             yield from _strings(v)
@@ -193,6 +168,8 @@ def _covering_text(ex: S.Extraction) -> Iterable[str]:
         yield m.text
     for n in ex.numbers:
         yield n.text
+    for r in ex.rows:
+        yield r.span
     yield from ex.unresolved_text
 
 
@@ -331,8 +308,14 @@ def _det_climate(det: S.Extraction, cat: Catalogue, quantity: str | None) -> str
     return code if code is not None and code in cat.codes_for(quantity) else None
 
 
+def det_row(message: str, det: S.Extraction, cat: Catalogue) -> str | None:
+    """Today's row reading: the one printed row of the quantity's tables the identity index
+    says the message names exactly."""
+    return cat.exact_row(message, det.quantity.value if det.quantity else None)
+
+
 def deterministic_only(
-    det: S.Extraction, variant: str | None, reason: str, cat: Catalogue
+    det: S.Extraction, variant: str | None, reason: str, cat: Catalogue, row: str | None = None
 ) -> Reading:
     """Rule 9: today's reading, unchanged (the AI extraction was rejected or unavailable)."""
     qid = det.quantity.value if det.quantity else None
@@ -342,6 +325,7 @@ def deterministic_only(
         "climate": _det_climate(det, cat, qid),
         "family": det.family.value if det.family else None,
         "variant": variant,
+        "row": row,
     }
     fields = {k: _merge(k, None, v, literal=False) for k, v in vals.items()}
     return Reading(
@@ -359,21 +343,49 @@ def det_variant(det: S.Extraction) -> str | None:
     return vids.pop() if len(vids) == 1 else None
 
 
-def validate(message: str, ai: S.Extraction | None, det: S.Extraction, cat: Catalogue) -> Reading:
+def _check_rows(
+    rows: tuple[S.Span, ...], message: str, package: Package | None, quantity: str | None
+) -> tuple[str | None, str]:
+    """The row rule: at most one ref, from this question's package, in the quantity's tables,
+    its span written in the message. The label it names; never used on the AI's word alone."""
+    if not rows:
+        return None, ""
+    if len(rows) > 1:
+        return None, "row: more than one (the rows are offered, none chosen)"
+    ref = rows[0]
+    if package is None or ref.value not in package.rows:
+        return None, "row: not a row of this question's context"
+    dataset, label = package.rows[ref.value]
+    q = Q.BY_ID.get(quantity or "")
+    if q is None or dataset not in {d for d, _ in q.tables}:
+        return None, "row: not a row of the reading's quantity"
+    if not grounded(ref.span, message):
+        return None, "row: span not in the message"
+    return label, ""
+
+
+def validate(
+    message: str,
+    ai: S.Extraction | None,
+    det: S.Extraction,
+    cat: Catalogue,
+    package: Package | None = None,
+) -> Reading:
     """The validated reading of ``message`` from the AI extraction (``None``: unavailable,
-    timed out, unparsable) and the deterministic one."""
+    timed out, unparsable), the deterministic one and this question's context package."""
     dvar = det_variant(det)
+    drow = det_row(message, det, cat)
     if ai is None:
-        return deterministic_only(det, dvar, "no AI extraction", cat)
+        return deterministic_only(det, dvar, "no AI extraction", cat, drow)
     foreign = foreign_numbers(ai, message)
     if foreign:
-        return deterministic_only(det, dvar, f"numbers not in the message: {foreign}", cat)
+        return deterministic_only(det, dvar, f"numbers not in the message: {foreign}", cat, drow)
     dropped = dropped_words(ai, message)
     if dropped:
-        return deterministic_only(det, dvar, f"words dropped: {dropped}", cat)
+        return deterministic_only(det, dvar, f"words dropped: {dropped}", cat, drow)
     for n in ai.numbers:
         if not grounded(n.text, message):
-            return deterministic_only(det, dvar, f"number {n.text!r} not in the message", cat)
+            return deterministic_only(det, dvar, f"number {n.text!r} not in the message", cat, drow)
     rejections: list[str] = []
     for u in ai.unresolved_text:
         if not grounded(u, message):
@@ -422,14 +434,24 @@ def validate(message: str, ai: S.Extraction | None, det: S.Extraction, cat: Cata
             "variant", "proposed", variant.value, variant.origin, "", variant.ai,
             variant.deterministic, "variant: the family is not validated",
         )  # fmt: skip
+    # a row the AI proposes is used only when the identity index agrees (today's row reading)
+    rv, why_r = _check_rows(ai.rows, message, package, qv)
+    row = _merge("row", rv, drow if (drow and qv == dv(det.quantity)) else None, literal=False,
+                 reason=why_r, span=ai.rows[0].span if ai.rows else "")  # fmt: skip
+    if row.status == "validated" and quantity.status != "validated":
+        row = FieldResult(
+            "row", "proposed", row.value, row.origin, row.span, row.ai, row.deterministic,
+            "row: the quantity is not validated",
+        )  # fmt: skip
     fields = {
         "quantity": quantity,
         "city": city,
         "climate": climate,
         "family": family,
         "variant": variant,
+        "row": row,
     }
-    rejections += [r for r in (why, why_c, why_k, why_f, why_v) if r]
+    rejections += [r for r in (why, why_c, why_k, why_f, why_v, why_r) if r]
     return Reading(
         fields,
         intent=ai.intent,

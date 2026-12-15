@@ -1,7 +1,9 @@
 """The extractor prompt: the 10 quantity ids, the approved families and their closed variant ids,
-the output rules and four examples. No printed row label, table number or value is in it (the
-tests check), so the model cannot choose a row or a number. :func:`prompt_hash` pins the exact
-prompt + schema in the shadow manifest.
+the output rules and four examples. The static system prompt holds no printed row label, table
+number or value (the tests check). In the context arms the per-question context package
+(:mod:`mabhas19.interpret.context`) goes in the user turn: printed rows by ref, never a value;
+a row ref the model returns is only a proposal unless the identity index agrees.
+:func:`prompt_hash` pins both prompt forms + the schema in the shadow manifest.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from mabhas19.api import quantities as Q
 from mabhas19.api import wording as W
 from mabhas19.interpret import schema as S
 
-PROMPT_VERSION = "interpret-prompt-1"
+PROMPT_VERSION = "interpret-prompt-2"  # + context arm, rows, no authored glosses
 
 _RULES = """\
 You read one Persian message from a user of a chatbot about Iran's national building code,
@@ -36,6 +38,7 @@ Return one JSON object with exactly the fields of the schema:
   words; question words like «چقدر», «حداقل», «در» may be left out).
 - refers_to_previous: true when the message only makes sense with the previous question
   («برای اصفهان چی؟»).
+- rows: [] unless a context package is given (see below).
 Every span and text must be copied character for character from the message. Use null when the
 user did not write it. Do not translate, correct or complete the user's words."""
 
@@ -49,7 +52,7 @@ def _quantities() -> str:
 def _families() -> str:
     lines = ["Family ids (an everyday word for several kinds of one thing), with variant ids:"]
     for f in W.FAMILIES:
-        variants = "; ".join(f"{v.id} = {v.hint}" for v in S.VARIANTS[f.name])
+        variants = ", ".join(v.id for v in S.VARIANTS[f.name])
         lines.append(f"- {f.name}: «{f.shown}» (quantity {S.FAMILY_QUANTITY[f.name]}): {variants}")
     return "\n".join(lines)
 
@@ -75,6 +78,7 @@ EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
             "numbers": [],
             "unresolved_text": [],
             "refers_to_previous": False,
+            "rows": [],
         },
     ),
     (
@@ -89,6 +93,7 @@ EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
             "numbers": [],
             "unresolved_text": [],
             "refers_to_previous": False,
+            "rows": [],
         },
     ),
     (
@@ -103,6 +108,7 @@ EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
             "numbers": [],
             "unresolved_text": ["قیمت", "شیشه", "دوجداره"],
             "refers_to_previous": False,
+            "rows": [],
         },
     ),
     (
@@ -117,34 +123,63 @@ EXAMPLES: tuple[tuple[str, dict[str, Any]], ...] = (
             "numbers": [],
             "unresolved_text": [],
             "refers_to_previous": True,
+            "rows": [],
         },
     ),
 )
 
 
-def system_prompt(*, inline_schema: bool = False) -> str:
+_CONTEXT_RULES = """\
+Context package: with the message you get a JSON package from the code's own catalogue of the
+regulation (printed table rows, quantities, families, certified cities, maybe short text
+excerpts), each with its source id. Use it only to understand the user's words in the
+regulation's own vocabulary. It is not the answer and you never copy anything from it except:
+- rows: at most one {"ref": a row ref of the package, "span": the user's words that name that
+  row}; only when the user's words name that printed row; otherwise []. Never a row the user did
+  not describe, never several rows.
+- family / variant ids as listed for the package's families.
+The package's "state" lists what the user already gave earlier: do not ask for it again and do
+not repeat it as new information. Never copy a number from the package."""
+
+
+def system_prompt(*, inline_schema: bool = False, context: bool = False) -> str:
     parts = [_RULES, _quantities(), _families()]
+    if context:
+        parts.append(_CONTEXT_RULES)
     if inline_schema:  # a model without JSON mode gets the schema in the prompt
         parts.append("JSON schema:\n" + json.dumps(S.JSON_SCHEMA, ensure_ascii=False))
     parts.append("Examples:\n" + "\n\n".join(_ex(q, o) for q, o in EXAMPLES))
     return "\n\n".join(parts)
 
 
-def user_turn(message: str, previous: dict[str, str] | None = None) -> str:
+def user_turn(
+    message: str, previous: dict[str, str] | None = None, context: str | None = None
+) -> str:
     """The message, with the previous validated slots (ids and printed names only) when the
-    conversation has some."""
-    if not previous:
-        return f"Message: {message}"
-    ctx = json.dumps(previous, ensure_ascii=False, sort_keys=True)
-    return f"Previous question (validated): {ctx}\nMessage: {message}"
+    conversation has some, and the context package (context arms)."""
+    parts = []
+    if context is not None:
+        parts.append(f"Context package: {context}")
+    elif previous:
+        parts.append(
+            "Previous question (validated): "
+            + json.dumps(previous, ensure_ascii=False, sort_keys=True)
+        )
+    parts.append(f"Message: {message}")
+    return "\n".join(parts)
 
 
 def messages(
-    message: str, previous: dict[str, str] | None = None, *, inline_schema: bool = False
+    message: str,
+    previous: dict[str, str] | None = None,
+    *,
+    inline_schema: bool = False,
+    context: str | None = None,
 ) -> list[dict[str, str]]:
+    system = system_prompt(inline_schema=inline_schema, context=context is not None)
     return [
-        {"role": "system", "content": system_prompt(inline_schema=inline_schema)},
-        {"role": "user", "content": user_turn(message, previous)},
+        {"role": "system", "content": system},
+        {"role": "user", "content": user_turn(message, previous, context)},
     ]
 
 
@@ -156,6 +191,8 @@ def prompt_hash() -> str:
             "schema_version": S.SCHEMA_VERSION,
             "prompt": system_prompt(),
             "prompt_inline": system_prompt(inline_schema=True),
+            "prompt_context": system_prompt(context=True),
+            "prompt_context_inline": system_prompt(inline_schema=True, context=True),
             "schema": S.JSON_SCHEMA,
         },
         ensure_ascii=False,

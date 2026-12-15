@@ -83,10 +83,14 @@ class CloudflareExtractor:
         self._env = os.environ if env is None else env
         self._post = transport or urllib_transport
 
-    def body(self, message: str, previous: dict[str, str] | None = None) -> dict[str, Any]:
+    def body(
+        self, message: str, previous: dict[str, str] | None = None, context: str | None = None
+    ) -> dict[str, Any]:
         s = self.settings
         body: dict[str, Any] = {
-            "messages": P.messages(message, previous, inline_schema=not s.json_mode),
+            "messages": P.messages(
+                message, previous, inline_schema=not s.json_mode, context=context
+            ),
             "max_tokens": s.max_tokens,
             "temperature": s.temperature,
         }
@@ -94,11 +98,13 @@ class CloudflareExtractor:
             body["response_format"] = {"type": "json_schema", "json_schema": S.JSON_SCHEMA}
         return body
 
-    def extract(self, message: str, previous: dict[str, str] | None = None) -> ProviderResult:
+    def extract(
+        self, message: str, previous: dict[str, str] | None = None, context: str | None = None
+    ) -> ProviderResult:
         self.ledger.admit()
         url = API.format(account=self._env["CLOUDFLARE_ACCOUNT_ID"], model=self.settings.model)
         headers = {"Authorization": f"Bearer {self._env['CLOUDFLARE_API_TOKEN']}"}
-        body = self.body(message, previous)
+        body = self.body(message, previous, context)
         status, payload, latency = timed(
             lambda: self._post(url, headers, body, self.settings.timeout_s)
         )

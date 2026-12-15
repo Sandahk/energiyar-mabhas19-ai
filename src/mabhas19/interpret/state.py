@@ -9,7 +9,7 @@ Rules
   until the user confirms it (:meth:`ConversationState.confirm`), and it never replaces a
   validated value;
 - a city's climate comes only from the certified lookup (:meth:`with_certified_climate`);
-- a new quantity drops the family and variant that belonged to the old one.
+- a new quantity drops the family, variant and row that belonged to the old one.
 """
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ def apply(state: ConversationState, reading: Reading) -> ConversationState:
     # a new question about another quantity: its old family / variant no longer apply
     q_new, q_old = slots.get("quantity"), state.slots.get("quantity")
     if q_new and q_old and q_new.value != q_old.value:
-        for name in ("family", "variant"):
+        for name in ("family", "variant", "row"):
             s = slots.get(name)
             if s is not None and s.turn < turn:
                 slots.pop(name)

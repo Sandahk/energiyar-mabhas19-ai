@@ -61,7 +61,11 @@ UNMETERED_TOKENS = (8000, 1000)
 
 
 def neurons(model: str, usage: Mapping[str, Any]) -> float:
-    """The neurons a call used, from its token usage and the model's published rate."""
+    """The neurons a call used: the provider's own figure (``usage.neurons``) when it reports
+    one, else from the token usage and the model's published rate."""
+    metered = usage.get("neurons")
+    if isinstance(metered, (int, float)) and not isinstance(metered, bool) and metered >= 0:
+        return float(metered)
     rate_in, rate_out = NEURON_RATES[model]
     t_in, t_out = usage.get("prompt_tokens"), usage.get("completion_tokens")
     if not isinstance(t_in, (int, float)) or not isinstance(t_out, (int, float)):
@@ -76,6 +80,9 @@ class Settings:
     max_tokens: int = 600
     temperature: float = 0.0
     timeout_s: float = 20.0
+    # extraction needs no reasoning: on reasoning models it spends the output budget before the
+    # JSON (smoke check 2026-12-15: gemma-4 used all 600 tokens in ``reasoning``, no content)
+    thinking: bool = False
 
 
 class CloudflareExtractor:
@@ -120,6 +127,8 @@ class CloudflareExtractor:
             "max_tokens": s.max_tokens,
             "temperature": s.temperature,
         }
+        if not s.thinking:
+            body["chat_template_kwargs"] = {"enable_thinking": False}
         if s.json_mode:
             body["response_format"] = {"type": "json_schema", "json_schema": S.JSON_SCHEMA}
         return body
@@ -140,7 +149,8 @@ class CloudflareExtractor:
             self.ledger.add()
             raise
         n = neurons(self.settings.model, result.usage) if status == 200 else 0.0
-        result.usage = {**result.usage, "neurons": round(n, 3)}
+        estimated = "neurons" not in result.usage
+        result.usage = {**result.usage, "neurons": round(n, 3), "neurons_estimated": estimated}
         self.ledger.add(n)
         return result
 

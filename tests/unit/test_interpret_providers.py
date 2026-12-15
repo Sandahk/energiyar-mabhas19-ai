@@ -221,3 +221,13 @@ def test_the_smoke_question_is_not_in_the_frozen_set() -> None:
 
     assert shadow.SMOKE_TEXT not in (EVAL_DIR / "interpret" / "shadow1.yaml").read_text("utf-8")
     assert shadow.NEURONS_PER_DAY < 10_000
+
+
+def test_the_providers_own_neuron_count_wins_and_reasoning_is_off() -> None:
+    payload = {"success": True, "result": {"response": "{}", "usage": {
+        "prompt_tokens": 4000, "completion_tokens": 200, "neurons": 50.5}}}  # fmt: skip
+    fake = Fake(200, payload)
+    r = _cf(fake).extract("x")
+    assert r.usage["neurons"] == 50.5
+    assert r.usage["neurons_estimated"] is False
+    assert fake.calls[0][2]["chat_template_kwargs"] == {"enable_thinking": False}

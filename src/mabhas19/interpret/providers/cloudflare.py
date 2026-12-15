@@ -12,6 +12,7 @@ output is parsed and validated locally - the provider's JSON is never trusted.
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -31,6 +32,7 @@ from mabhas19.interpret.providers import (
 )
 
 API = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}"
+MODELS_API = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/models/search"
 CREDENTIALS = ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN")
 # Workers AI models available on the Free plan (account model list, read 2026-12-15); models that
 # need Workers Paid (kimi-k2.x, glm-5.2) are deliberately absent
@@ -43,6 +45,28 @@ APPROVED = (
     "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
 )
 _QUOTA_HINTS = ("neuron", "quota", "limit", "exceeded", "capacity")
+# neurons per million (input, output) tokens: developers.cloudflare.com/workers-ai/platform/pricing
+# (page dated 2026-11-18, read 2026-12-15). A model without a published rate cannot be metered and
+# is never called.
+NEURON_RATES: dict[str, tuple[float, float]] = {
+    "@cf/google/gemma-4-26b-a4b-it": (9091, 27273),
+    "@cf/openai/gpt-oss-120b": (31818, 68182),
+    "@cf/openai/gpt-oss-20b": (18182, 27273),
+    "@cf/zai-org/glm-4.7-flash": (5500, 36400),
+    "@cf/qwen/qwen3.8-27b": (40909, 290909),
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast": (26668, 204805),
+}
+# a call whose usage is missing is charged as if this large (fail closed on the budget)
+UNMETERED_TOKENS = (8000, 1000)
+
+
+def neurons(model: str, usage: Mapping[str, Any]) -> float:
+    """The neurons a call used, from its token usage and the model's published rate."""
+    rate_in, rate_out = NEURON_RATES[model]
+    t_in, t_out = usage.get("prompt_tokens"), usage.get("completion_tokens")
+    if not isinstance(t_in, (int, float)) or not isinstance(t_out, (int, float)):
+        t_in, t_out = UNMETERED_TOKENS
+    return (t_in * rate_in + t_out * rate_out) / 1_000_000
 
 
 @dataclass(frozen=True)
@@ -74,6 +98,8 @@ class CloudflareExtractor:
             credentials=CREDENTIALS,
             env=env,
         )
+        if settings.model not in NEURON_RATES:
+            raise CallRefusedError(f"no published neuron rate for {settings.model!r}: not metered")
         if not free_plan_confirmed:
             raise CallRefusedError(
                 "confirm the Cloudflare account is on the Workers Free plan (--free-plan-confirmed)"
@@ -108,8 +134,15 @@ class CloudflareExtractor:
         status, payload, latency = timed(
             lambda: self._post(url, headers, body, self.settings.timeout_s)
         )
-        self.ledger.add()
-        return parse_response(status, payload, latency)
+        try:
+            result = parse_response(status, payload, latency)
+        except QuotaError:
+            self.ledger.add()
+            raise
+        n = neurons(self.settings.model, result.usage) if status == 200 else 0.0
+        result.usage = {**result.usage, "neurons": round(n, 3)}
+        self.ledger.add(n)
+        return result
 
 
 def _errors(payload: Any) -> str:
@@ -137,3 +170,30 @@ def parse_response(status: int, payload: Any, latency: float) -> ProviderResult:
     if not isinstance(raw, (str, dict)):
         return ProviderResult(None, latency, status, usage, "no response text")
     return ProviderResult(raw, latency, status, usage)
+
+
+def model_listed(model: str, env: Mapping[str, str] | None = None, timeout: float = 20.0) -> bool:
+    """Read-only: the account's Workers AI model catalogue lists ``model`` (also proves the token
+    authenticates). The token never leaves the request header."""
+    import urllib.error  # noqa: PLC0415
+    import urllib.parse  # noqa: PLC0415
+    import urllib.request  # noqa: PLC0415
+
+    e = os.environ if env is None else env
+    name = model.rsplit("/", 1)[-1]
+    url = (
+        MODELS_API.format(account=e["CLOUDFLARE_ACCOUNT_ID"])
+        + "?"
+        + urllib.parse.urlencode({"search": name})
+    )
+    req = urllib.request.Request(
+        url, headers={"Authorization": f"Bearer {e['CLOUDFLARE_API_TOKEN']}"}, method="GET"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise CallRefusedError(
+            f"model catalogue: HTTP {exc.code} (token or account rejected)"
+        ) from None
+    return any(m.get("name") == model for m in payload.get("result") or [])

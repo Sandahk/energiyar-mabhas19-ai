@@ -51,38 +51,61 @@ def credential_present(names: tuple[str, ...], env: Mapping[str, str] | None = N
 
 @dataclass
 class Ledger:
-    """Calls made per UTC day (persisted, so several runs share one daily cap) and per run."""
+    """Calls and neurons per UTC day (persisted, so several runs share one daily budget) and
+    calls per run. ``max_neurons_per_day``: a call is refused before it could take the day past
+    the budget (its cost estimated as the largest call so far; the provider meters the truth)."""
 
     path: Path | None
     max_per_day: int
     max_per_run: int
     run_calls: int = 0
+    max_neurons_per_day: float | None = None
+    largest_call: float = 0.0
 
-    def _load(self) -> dict[str, int]:
+    def _load(self) -> dict[str, dict[str, float]]:
         if self.path is None or not self.path.exists():
             return {}
         data = json.loads(self.path.read_text("utf-8"))
-        return {str(k): int(v) for k, v in data.items()}
+        out: dict[str, dict[str, float]] = {}
+        for k, v in data.items():  # older ledgers: {day: calls}
+            day = v if isinstance(v, dict) else {"calls": v}
+            out[str(k)] = {
+                "calls": float(day.get("calls", 0)),
+                "neurons": float(day.get("neurons", 0)),
+            }
+        return out
 
     @staticmethod
     def today() -> str:
         return datetime.now(UTC).date().isoformat()
 
     def used_today(self) -> int:
-        return self._load().get(self.today(), 0)
+        return int(self._load().get(self.today(), {}).get("calls", 0))
+
+    def neurons_today(self) -> float:
+        return self._load().get(self.today(), {}).get("neurons", 0.0)
 
     def admit(self) -> None:
         if self.run_calls >= self.max_per_run:
             raise CallRefusedError(f"the run's call cap ({self.max_per_run}) is reached")
         if self.used_today() >= self.max_per_day:
             raise CallRefusedError(f"today's call cap ({self.max_per_day}, UTC) is reached")
+        cap = self.max_neurons_per_day
+        if cap is not None and self.neurons_today() + self.largest_call > cap:
+            raise QuotaError(
+                f"today's neuron budget ({cap:.0f}, UTC) would be passed: "
+                f"{self.neurons_today():.0f} used; continue after 00:00 UTC"
+            )
 
-    def add(self) -> None:
+    def add(self, neurons: float = 0.0) -> None:
         self.run_calls += 1
+        self.largest_call = max(self.largest_call, neurons)
         if self.path is None:
             return
         data = self._load()
-        data[self.today()] = data.get(self.today(), 0) + 1
+        day = data.setdefault(self.today(), {"calls": 0.0, "neurons": 0.0})
+        day["calls"] += 1
+        day["neurons"] = round(day["neurons"] + neurons, 3)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps(data, sort_keys=True), "utf-8")
 

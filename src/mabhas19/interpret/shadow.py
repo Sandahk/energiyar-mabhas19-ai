@@ -43,7 +43,13 @@ from mabhas19.interpret import metrics as M
 from mabhas19.interpret import prompt as P
 from mabhas19.interpret import schema as S
 from mabhas19.interpret.catalogue import Catalogue
-from mabhas19.interpret.providers import Ledger, ProviderResult, QuotaError, Recorder
+from mabhas19.interpret.providers import (
+    CallRefusedError,
+    Ledger,
+    ProviderResult,
+    QuotaError,
+    Recorder,
+)
 from mabhas19.interpret.state import STATE_VERSION, ConversationState, apply
 from mabhas19.interpret.validate import FIELDS, Reading, validate
 
@@ -51,6 +57,10 @@ SET = EVAL_DIR / "interpret" / "shadow1.yaml"
 MANIFEST = EVAL_DIR / "interpret" / "shadow1_manifest.yaml"
 RUN_DIR = DATA_DIR / "interpret" / "shadow1"
 LEDGER = DATA_DIR / "interpret" / "ledger.json"
+SMOKE = DATA_DIR / "interpret" / "smoke.jsonl"  # never scored
+# one fixed non-benchmark question (not in the frozen set) for the provider smoke check
+SMOKE_TEXT = "حداقل مقاومت حرارتی دیوار خارجی مجاور فضای باز در قزوین چقدر است؟"
+NEURONS_PER_DAY = 9000.0  # below the Free plan's 10,000 (00:00 UTC reset)
 STRATA = (
     "colloquial",
     "spelling",
@@ -236,6 +246,45 @@ def _record(r: ProviderResult, context_sha: str) -> dict[str, Any]:
     }
 
 
+def _smoke(args: argparse.Namespace, cat: Catalogue, retriever: Any) -> int:
+    """One non-benchmark call: authentication, the model in the account's catalogue, a parsed
+    extraction, metered tokens / neurons. Recorded under ``SMOKE`` only (never scored)."""
+    from mabhas19.interpret.providers import cloudflare as CF  # noqa: PLC0415
+
+    ledger = Ledger(LEDGER, 400, 1, max_neurons_per_day=NEURONS_PER_DAY)
+    extractor = CF.CloudflareExtractor(
+        CF.Settings(args.model, json_mode=not args.no_json_mode),
+        allow_external=args.allow_external,
+        manifest_frozen=True,
+        free_plan_confirmed=args.free_plan_confirmed,
+        ledger=ledger,
+    )
+    listed = CF.model_listed(args.model)
+    print(f"authenticated: yes; model in the account catalogue: {'yes' if listed else 'NO'}")
+    if not listed:
+        return 2
+    pkg = C.build(SMOKE_TEXT, {}, cat, "combined", retriever)
+    try:
+        r = extractor.extract(SMOKE_TEXT, {}, pkg.json())
+    except QuotaError as exc:
+        print(f"quota: {exc} (stopped, no retry)")
+        return 3
+    Recorder(SMOKE).put(datetime.now(UTC).isoformat(timespec="seconds"), _record(r, pkg.sha256))
+    parsed = "no output"
+    if r.raw is not None:
+        try:
+            S.parse(r.raw)
+            parsed = "ok"
+        except S.ParseError as exc:
+            parsed = f"parse error: {exc}"
+    print(json.dumps({
+        "status": r.status, "error": r.error, "json_mode": not args.no_json_mode,
+        "extraction": parsed, "latency_s": round(r.latency_s, 2), "usage": r.usage,
+        "context_chars": pkg.chars, "neurons_today_estimated": round(ledger.neurons_today(), 1),
+    }, ensure_ascii=False, indent=1))  # fmt: skip
+    return 0 if parsed == "ok" else 1
+
+
 def _engine_parts() -> tuple[Catalogue, Any]:
     from mabhas19.api.engine import load_engine  # noqa: PLC0415
 
@@ -247,7 +296,7 @@ def records_path(provider: str, model: str, arm: str) -> Path:
     return RUN_DIR / f"{provider}_{_safe(model)}_{arm}.jsonl"
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: PLR0915
+def main(argv: list[str] | None = None) -> int:  # noqa: PLR0911, PLR0912, PLR0915
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     ap = argparse.ArgumentParser(prog="mabhas19.interpret.shadow")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -264,6 +313,12 @@ def main(argv: list[str] | None = None) -> int:  # noqa: PLR0915
     run.add_argument("--no-json-mode", action="store_true")
     run.add_argument("--max-calls", type=int, default=200)
     run.add_argument("--max-calls-per-day", type=int, default=400)
+    run.add_argument("--max-neurons-per-day", type=float, default=NEURONS_PER_DAY)
+    smoke = sub.add_parser("smoke")
+    smoke.add_argument("--model", required=True)
+    smoke.add_argument("--allow-external", action="store_true")
+    smoke.add_argument("--free-plan-confirmed", action="store_true")
+    smoke.add_argument("--no-json-mode", action="store_true")
     score = sub.add_parser("score")
     score.add_argument("--records", type=Path, required=True)
     score.add_argument("--arm", choices=("schema", "structured", "combined"), required=True)
@@ -289,13 +344,18 @@ def main(argv: list[str] | None = None) -> int:  # noqa: PLR0915
         print(json.dumps({a: {k: v[k] for k in ("context_present", "chars_mean", "chars_max")}
                           for a, v in out.items()}, ensure_ascii=False, indent=1))  # fmt: skip
         return 0
+    if args.cmd == "smoke":
+        return _smoke(args, cat, retriever)
     if args.cmd == "run":
         from mabhas19.interpret.providers import cloudflare as CF  # noqa: PLC0415
         from mabhas19.interpret.providers import ollama as OL  # noqa: PLC0415
 
         extractor: Any
         if args.provider == "cloudflare":
-            ledger = Ledger(LEDGER, args.max_calls_per_day, args.max_calls)
+            ledger = Ledger(
+                LEDGER, args.max_calls_per_day, args.max_calls,
+                max_neurons_per_day=args.max_neurons_per_day,
+            )  # fmt: skip
             extractor = CF.CloudflareExtractor(
                 CF.Settings(args.model, json_mode=not args.no_json_mode),
                 allow_external=args.allow_external,
@@ -325,6 +385,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: PLR0915
                 pass
         except QuotaError as exc:
             print(f"stopped: {exc} (recorded turns are kept; continue after 00:00 UTC)")
+        except CallRefusedError as exc:
+            print(f"stopped: {exc} (recorded turns are kept)")
+        if args.provider == "cloudflare":
+            print(f"neurons today (UTC, estimated): {ledger.neurons_today():.0f}")
         print(f"{calls} calls; records: {path}")
         return 0
 

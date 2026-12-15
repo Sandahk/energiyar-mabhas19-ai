@@ -320,10 +320,27 @@ rescue's check (the reported words are all the words left besides the quantity) 
 also qualifies when the words left are exactly one whole certified city (longest whole-name match
 from the catalogue, `_printed_cities`) and every reported word is a word of it; the existing rescue
 then runs unchanged (certified city lookup, class as context, the printed 19-5-1 rows). Nothing
-else may be left («بندر بوشهر نما», «دیوار در بندر بوشهر» keep the engine's answer); bare «بندر»
+else may be left («بندر بوشهر نما» keeps the engine's answer; «دیوار در بندر بوشهر» is not
+rescued - since 2026-12-15 the wall family asks for the row, below); bare «بندر»
 and unlisted cities are unchanged; no city is written in the code. U-Value (the approved
 transparent/opaque refusal) and SHGC + «پنجره» (row group first, city carried after the row) are
 unchanged. Frozen tests: `tests/unit/test_multiword_city_rescue.py`.
+
+### Wall and floor families (2026-12-15)
+
+«حداقل مقاومت حرارتی دیوار در تهران» was refused: the engine finds exactly the three printed
+19-5-1 wall rows and composes the row question, but its check of each option re-asks the question
+with the city still unread, every re-ask is refused, and the plain `ambiguous_entity` refusal is
+shown (likewise any city, and the plural «دیوارها»). Two reviewed families now cover «دیوار» (the
+rows beginning «دیوار خارجی») and «کف» (the rows beginning «کف»), for the minimum R only. They are
+**strict** (`Family.quantity` / `Family.prefix`, checked by `orchestration._family`): the question
+must ask exactly that quantity, and nothing may be left besides the family word, the words of the
+rows' shared printed prefix («خارجی»), a printed climate code and one whole certified city.
+«دیوار مشترک با ساختمان همسایه», «دیوار داخلی», «دیوار بیرونی», unlisted or two cities, two
+elements, U-Value / SHGC / λ and «در» keep today's answers. Where the engine already asks
+(«دیوار» alone, with a climate code) its own answer is kept. After the row is chosen the existing
+path runs unchanged (row choice, certified city lookup, the 3B/4B conflict question). The roof and
+window families are unchanged (not strict). Frozen tests: `tests/unit/test_wall_floor_families.py`.
 
 ### Known issues (hypotheses for the pilot, not fixed)
 

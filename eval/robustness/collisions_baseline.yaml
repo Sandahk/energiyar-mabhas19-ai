@@ -253,6 +253,18 @@ collisions:
   - حداکثر دمای آب گرم مصرفی
   review: generic_word
   note: A generic or quantity word (not a distinguishing name); it never resolves an entity on its own.
+- key: exact:دیوار
+  kind: exact
+  namespaces:
+  - family
+  - row:t19-5-1
+  examples:
+  - دیوار
+  - دیوار خارجی مجاور خاک
+  review: family_word
+  note: A reviewed family word (api/wording.FAMILIES) that is also a printed word of its own rows; strict
+    family - only with R, no row named, and nothing else left but the prefix words, a climate code and
+    one certified city.
 - key: exact:سقف
   kind: exact
   namespaces:

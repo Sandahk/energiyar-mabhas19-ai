@@ -597,6 +597,27 @@ def _printed(store: StructuredStore, dataset: str, field_name: str, rows: tuple[
     return bool(rows) and all(r in printed for r in rows)
 
 
+def _family(store: StructuredStore, text: str) -> W.Family | None:
+    """The family the question names (:func:`mabhas19.api.wording.family`). A strict family
+    (one with a quantity) applies only when the question asks exactly that quantity and nothing
+    is left besides the family word, the words of the rows' shared printed prefix, a printed
+    climate code and at most one whole certified city (from the catalogue): anything else may
+    name something the table does not print («دیوار مشترک», «دیوار داخلی»)."""
+    fam = W.family(text)
+    if fam is None or not fam.quantity:
+        return fam
+    request = Q.analyse(text)
+    if request is None or request.quantity.id != fam.quantity:
+        return None
+    allowed = {*fam.prefix.split(), "ها", "های"}  # «دیوار‌ها»: the plural ending written apart
+    rest = [w for w in request.leftover if w not in allowed and not fam.word.fullmatch(w)]
+    if not rest:
+        return fam
+    written = _printed_cities(store, " ".join(rest))
+    whole = len(written) == 1 and W.letters(written[0]).split() == rest
+    return fam if whole else None
+
+
 def _band_of_refusal(part: Part, store: StructuredStore) -> list[str] | None:
     """Table 19-5-6 refused for a missing row condition while reading the use as exactly two
     printed rows of the same use that differ only in their printed area band."""
@@ -625,7 +646,7 @@ def widen(
     part = reply.parts[0]
     request = Q.analyse(part.question) if misread else None
     asked = request.quantity if request else None
-    fam = W.family(part.question)
+    fam = _family(store, part.question)
     if fam is not None and _printed(store, fam.dataset, fam.field, fam.rows):
         rows = list(fam.rows)
         if fam.band:
@@ -1092,7 +1113,7 @@ def family_choice(
     family's clarification, or ``None`` when this follow-up is not such a choice."""
     if not follow_up or not base or follow_up.get("kind") != "option":
         return None
-    fam = W.family(base)
+    fam = _family(store, base)
     if fam is None or follow_up.get("field") != fam.field:
         return None
     if not _printed(store, fam.dataset, fam.field, fam.rows):

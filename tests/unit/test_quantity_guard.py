@@ -48,6 +48,11 @@ FINDINGS = [
     f"حداکثر SHGC پنجره در {MOGHAN} چقدره؟",
 ]
 ROOF = ("سقف مجاور فضای آزاد", "سقف مجاور فضای نیمه باز کنترل نشده")
+WALL = (
+    "دیوار خارجی مجاور فضای باز",
+    "دیوار خارجی مجاور فضای نیمه باز کنترل نشده",
+    "دیوار خارجی مجاور خاک",
+)
 SHGC_20_50 = "حد اکثر ضریب بهره خورشیدی SHGC – بین %۲۰ تا %۵۰"
 
 
@@ -103,12 +108,18 @@ def test_energy_limit_asks_for_the_use_with_the_city_class_as_context(city: str,
 def test_r_and_shgc_findings_offer_the_asked_quantitys_rows() -> None:
     roof, _ = _full(FINDINGS[6])
     assert [o.label for o in roof.clarifications[0].options] == list(ROOF)
-    for q in FINDINGS[7:9]:
-        a, _ = _full(q)
-        c = a.clarifications[0]
-        assert (c.dataset, c.field) == (T19_5_1, "element")
-        assert set(ROOF) <= {o.label for o in c.options}
-        assert {v.value for v in a.context} == {"3B"}
+    a, _ = _full(FINDINGS[7])
+    c = a.clarifications[0]
+    assert (c.dataset, c.field) == (T19_5_1, "element")
+    assert set(ROOF) <= {o.label for o in c.options}
+    assert {v.value for v in a.context} == {"3B"}
+    # «دیوار»: since the wall family (2026-12-15) only the printed wall rows; the guard still acts
+    wall, _ = _full(FINDINGS[8])
+    c = wall.clarifications[0]
+    assert (c.dataset, c.field) == (T19_5_1, "element")
+    assert [o.label for o in c.options] == list(WALL)
+    assert not wall.values
+    assert wall.safety.get("quantity_guard")
     shgc, _ = _full(FINDINGS[9])
     c = shgc.clarifications[0]
     assert (c.dataset, c.field) == (T19_5_2, "component")
@@ -222,11 +233,17 @@ def _same_as_direct(final: Answer, direct: str) -> None:
     ]
 
 
-@pytest.mark.parametrize("question", [FINDINGS[6], FINDINGS[7], FINDINGS[8]])
+@pytest.mark.parametrize("question", [FINDINGS[6], FINDINGS[7]])
 def test_moghan_r_then_roof_row_gives_the_direct_3b_value(question: str) -> None:
     first, _ = _full(question)
     final = _option(first, ROOF[0])
     _same_as_direct(final, f"حداقل مقاومت حرارتی {ROOF[0]} در اقلیم 3B")
+
+
+def test_moghan_wall_then_wall_row_gives_the_direct_3b_value() -> None:
+    first, _ = _full(FINDINGS[8])
+    final = _option(first, WALL[0])
+    _same_as_direct(final, f"حداقل مقاومت حرارتی {WALL[0]} در اقلیم 3B")
 
 
 def test_moghan_shgc_then_band_gives_the_direct_3b_value() -> None:

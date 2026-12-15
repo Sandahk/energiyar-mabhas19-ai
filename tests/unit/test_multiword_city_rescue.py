@@ -195,10 +195,13 @@ def test_a_city_and_another_unresolved_word_keep_the_engine_answer() -> None:
     assert [r.outcome for r in a.refusals] == ["unknown_entity"]
 
 
-def test_wall_and_a_city_keep_the_ambiguous_row_refusal() -> None:
+def test_wall_and_a_city_are_not_rescued_but_ask_for_the_wall_row() -> None:
+    # since the wall family (2026-12-15, test_wall_floor_families): the printed wall rows only
     a = _full("حداقل مقاومت حرارتی دیوار در بندر بوشهر")
-    assert a.response_type == "refusal"
-    assert [r.outcome for r in a.refusals] == ["ambiguous_entity"]
+    assert a.response_type == "clarification"
+    assert (a.safety.get("composite") or {}).get("kind") == "row_group"
+    assert all(o.label.startswith("دیوار خارجی") for o in a.clarifications[0].options)
+    assert not a.values
     _not_rescued(a)
 
 

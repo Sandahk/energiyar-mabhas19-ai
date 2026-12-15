@@ -172,6 +172,11 @@ class Family:
     prompt: str
     band: bool = False  # the rows differ only in a printed condition band: side by side
     excluded: re.Pattern[str] | None = None  # words that already name a row: not this family
+    # strict family (set together): the one quantity id the question must name, and the rows'
+    # shared printed prefix; nothing else may be left besides the family word, the prefix's
+    # words, a printed climate code and one whole certified city (api.orchestration)
+    quantity: str = ""
+    prefix: str = ""
 
     @property
     def note(self) -> str:
@@ -202,6 +207,13 @@ _SHGC_ROWS = (
 _R = re.compile(rf"مقاومت{_S1}حرارتی|{_B}R{_E}", re.IGNORECASE)
 _ROOF_ROWS = ("سقف مجاور فضای آزاد", "سقف مجاور فضای نیمه باز کنترل نشده")
 _ROOF_EXCLUDED = re.compile(rf"دیوار|{_B}کف{_E}|{_B}در(?:ها|های){_E}|مجاور")
+_PLURAL = rf"(?:{_S}ها|{_S}های)?"
+_WALL_ROWS = (
+    "دیوار خارجی مجاور فضای باز",
+    "دیوار خارجی مجاور فضای نیمه باز کنترل نشده",
+    "دیوار خارجی مجاور خاک",
+)
+_FLOOR_ROWS = ("کف مجاور هوای آزاد", "کف مجاور نیمه باز کنترل نشده", "کف مجاور خاک")
 
 FAMILIES: tuple[Family, ...] = (
     Family(
@@ -250,6 +262,34 @@ FAMILIES: tuple[Family, ...] = (
         "نسبت سطح پنجره را انتخاب کنید:",
         band=True,
         excluded=re.compile(rf"٪|%|درصد|نسبت|نورگیر|{_U}", re.IGNORECASE),
+    ),
+    # «دیوار» / «کف» with R: the printed 19-5-1 rows beginning with «دیوار خارجی» / «کف» (strict:
+    # the engine itself already asks when nothing else is written)
+    Family(
+        "wall",
+        "دیوار",
+        re.compile(rf"{_B}دیوار{_PLURAL}{_E}"),
+        _R,
+        f"{MAIN}19-5-1",
+        "element",
+        _WALL_ROWS,
+        "نوع دیوار را انتخاب کنید:",
+        excluded=re.compile(rf"سقف|{_B}(?:پشت{_S})?بام|{_B}کف{_E}|{_B}در(?:ها|های){_E}|مجاور"),
+        quantity="r_value",
+        prefix="دیوار خارجی",
+    ),
+    Family(
+        "floor",
+        "کف",
+        re.compile(rf"{_B}کف{_PLURAL}{_E}"),
+        _R,
+        f"{MAIN}19-5-1",
+        "element",
+        _FLOOR_ROWS,
+        "نوع کف را انتخاب کنید:",
+        excluded=re.compile(rf"سقف|{_B}(?:پشت{_S})?بام|دیوار|{_B}در(?:ها|های){_E}|مجاور"),
+        quantity="r_value",
+        prefix="کف",
     ),
 )
 

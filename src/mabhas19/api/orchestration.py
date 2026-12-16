@@ -69,6 +69,7 @@ Run = Callable[[str, str], tuple[Answer, "RetrievalResult"]]
 
 CLIMATE = "climate_class"
 CITY_DATASETS = frozenset({APP02, f"{MAIN}19-3-2"})
+RATING_TABLE = f"{MAIN}19-3-3"
 # (table, missing field) pairs whose printed values may be shown side by side
 SIDE_BY_SIDE = frozenset({(APP03, "rating"), (APP03, "area")})
 MAX_SIDE = 4
@@ -693,7 +694,7 @@ def _noted(reply: Reply, original: str, rules: list[W.Rule]) -> Reply:
             "rules": [r.name for r in rules],
         },
     }
-    notes = [Notice("note", r.note) for r in rules]
+    notes = [Notice("note", r.note) for r in rules if r.note]  # spelling-only rules: no note
     answer = replace(a, notices=_unique_notices([*notes, *a.notices]), safety=safety)
     return Reply(answer, reply.result, reply.parts)
 
@@ -964,7 +965,65 @@ def respond(  # noqa: PLR0913
     # refusal (the city word can stay unresolved beside the code: «در ورودی در ...»)
     if carried is not None and (chosen is not None or carried.answer.response_type != "refusal"):
         reply = carried
+    if chosen is None:  # a first question only (a chosen option is already a printed row)
+        reply = building_rating(run, reply, question, request_id)
+        reply = outside_scope(reply, question)
     return _noted(reply, question, rules)
+
+
+def building_rating(run: Run, reply: Reply, question: str, request_id: str) -> Reply:
+    """The building's energy rating in everyday words («برچسب انرژی ساختمانم C شده»), which the
+    engine answered with prose or a refusal: the engine's own certified answer to the canonical
+    question («رده انرژی C چه بازه نسبت R دارد؟»), with a note; otherwise the reply unchanged."""
+    if reply.answer.response_type not in FAILED:
+        return reply
+    code = W.building_rating(question)
+    if code is None:
+        return reply
+    part = _call(run, W.RATING_QUESTION.format(code=code), request_id)
+    a = part.answer
+    rows = {v.dataset for v in a.values}
+    if not _clean(part) or a.response_type != "structured_value" or rows != {RATING_TABLE}:
+        return reply  # fail closed: the engine's first answer
+    composite = {"kind": "building_rating", "code": code, "replaced": reply.answer.response_type}
+    safety = {**a.safety, "composite": composite}
+    notices = _unique_notices([Notice("note", W.RATING_NOTE.format(code=code)), *a.notices])
+    answer = replace(a, notices=notices, safety=safety)
+    return Reply(answer, part.result, [*reply.parts, part])
+
+
+def outside_scope(reply: Reply, question: str) -> Reply:
+    """A structural property Mabhas 19 never mentions («مقاومت فشاری بتن»), answered by the
+    engine with excerpts only: answered as outside Mabhas 19 instead, unless the question also
+    names a Mabhas 19 table quantity (then the engine's answer stays)."""
+    hit = W.outside(question)
+    if hit is None or any(q.spans(W.letters(question)) for q in Q.QUANTITIES):
+        return reply
+    a = reply.answer
+    if a.response_type == "out_of_scope":  # the engine's own gate: only the note is added
+        notices = _unique_notices([*a.notices, Notice("note", hit.note)])
+        return Reply(replace(a, notices=notices), reply.result, reply.parts)
+    if a.response_type != "prose":
+        return reply
+    message = L.GATE_MESSAGES["outside_mabhas19"]
+    answer = Answer(
+        request_id=a.request_id,
+        question=a.question,
+        response_type="out_of_scope",
+        headline=message,
+        refusals=[Refusal("out_of_scope", "external_domain", message)],
+        notices=[Notice("note", hit.note)],
+        safety={
+            "route": a.safety.get("route"),
+            "status": "out_of_scope",
+            "certified_row_ids": [],
+            "prose_chunk_ids": [],
+            "composer": COMPOSER_VERSION,
+            "provenance_violations": [],
+            "composite": {"kind": "outside_scope", "term": hit.name, "replaced": "prose"},
+        },
+    )
+    return Reply(answer, reply.result, reply.parts)
 
 
 def _guard_refusal(store: StructuredStore, part: Part) -> Reply:

@@ -76,6 +76,17 @@ _NOTE_WORDING = "«{shown}» به‌عنوان «{to}» در نظر گرفته �
 _NOTE_ROW = "«{shown}» به‌عنوان ردیف چاپ‌شدهٔ «{to}» در نظر گرفته شد."
 _NOTE_GROUP = "«{shown}» به ردیف‌های «{to}» جدول مربوط است؛ ردیف را خودتان انتخاب کنید."
 
+# colloquial spelling of a printed word (spoken «ون» for written «ان»; «واسه»): read as the
+# written word, with no note (nothing changes but the spelling); applied before every other rule,
+# so that those see the written form («دوش حموم» -> «دوش حمام» -> «دوش»)
+SPOKEN: tuple[Rule, ...] = (
+    _rule("spoken_kitchen", "آشپزخونه", rf"{_B}[آا]شپز{_S}خونه", "آشپزخانه", ""),
+    _rule("spoken_library", "کتابخونه", rf"{_B}کتاب{_S}خونه", "کتابخانه", ""),
+    _rule("spoken_building", "ساختمون", rf"{_B}ساختمون", "ساختمان", ""),
+    _rule("spoken_bath", "حموم", rf"{_B}حموم", "حمام", ""),
+    _rule("spoken_for", "واسه", rf"{_B}واسه{_E}", "برای", ""),
+)
+
 WORDING: tuple[Rule, ...] = (
     _rule("u_value", "یو ولیو", rf"{_B}یو{_S}-?{_S}ولیو{_E}", "U-Value", _NOTE_WORDING),
     _rule("shgc", "اس اچ جی سی", rf"{_B}اس{_S}اچ{_S}جی{_S}سی{_E}", "SHGC", _NOTE_WORDING),
@@ -148,11 +159,87 @@ def rewrite(question: str) -> tuple[str, list[Rule]]:
     rules) when none applies."""
     text = letters(question)
     applied: list[Rule] = []
-    for rule in (*WORDING, *CONCEPT_ROWS):
+    for rule in (*SPOKEN, *WORDING, *CONCEPT_ROWS):
         if rule.applies(text):
             text = rule.pattern.sub(rule.to, text)
             applied.append(rule)
     return (text, applied) if applied else (question, [])
+
+
+# ---------------------------------------------------------------- building energy rating
+
+# the building's energy rating (table 19-3-3) in everyday words; the engine itself answers the
+# canonical question, and only when the question names the building, one rating letter A-D, no
+# appliance and no number (a number is the engine's own reverse lookup: «نسبت R ... ۰٫۸۵»)
+_RATING = re.compile(
+    rf"(?:رده|برچسب|رتبه|پلاک){_S1}(?:بازده(?:ی)?{_S1})?انرژی|بازده(?:ی)?{_S1}انرژی{_S1}ساختم"
+)
+_BUILDING = re.compile(rf"{_B}ساختم(?:ان|ون)")
+_APPLIANCE = re.compile(
+    rf"کولر|پکیج|بخاری|[آا]ب{_S}گرمکن|دستگاه|تجهیز|چیلر|بویلر|{_B}دیگ{_E}|موتور|پمپ|{_B}فن{_E}"
+    rf"|لامپ|یخچال|لوازم|وسیله"
+)
+_LETTER = re.compile(r"(?<![A-Za-z])([A-Da-d])(?![A-Za-z])")
+_DIGIT = re.compile(r"[0-9۰-۹٠-٩]")
+RATING_QUESTION = "رده انرژی {code} چه بازه نسبت R دارد؟"
+RATING_NOTE = "پرسش به‌عنوان رده انرژی ساختمان ({code}) در نظر گرفته شد."
+
+
+def building_rating(text: str) -> str | None:
+    """The one rating letter A-D of a question about the building's energy rating, else
+    ``None`` (an appliance, a number, no letter or several letters)."""
+    t = letters(text)
+    if not (_RATING.search(t) and _BUILDING.search(t)):
+        return None
+    if _APPLIANCE.search(t) or _DIGIT.search(t):
+        return None
+    codes = {m.group(1).upper() for m in _LETTER.finditer(t)}
+    return codes.pop() if len(codes) == 1 else None
+
+
+# ---------------------------------------------------------------- outside Mabhas 19
+
+_NOTE_STRUCTURAL = "«{shown}» یک ویژگی سازه‌ای است و در مبحث ۱۹ تعیین نشده است."
+_NOTE_THERMAL = " مقاومتی که مبحث ۱۹ برای دیوار، سقف و کف تعیین می‌کند، مقاومت حرارتی (R) است."
+
+
+@dataclass(frozen=True)
+class Outside:
+    """A property Mabhas 19 never mentions (none of these words is in the curated text)."""
+
+    name: str
+    shown: str
+    pattern: re.Pattern[str]
+
+    @property
+    def note(self) -> str:
+        thermal = _NOTE_THERMAL if self.shown.startswith("مقاومت") else ""
+        return _NOTE_STRUCTURAL.format(shown=self.shown) + thermal
+
+
+def _outside(name: str, shown: str, pattern: str) -> Outside:
+    return Outside(name, shown, re.compile(pattern))
+
+
+# structural properties only: fire resistance, live loads and cement content do appear in the
+# Mabhas 19 text and are deliberately absent
+OUTSIDE: tuple[Outside, ...] = (
+    _outside("compressive", "مقاومت فشاری", rf"مقاومت{_S1}فشاری"),
+    _outside("tensile", "مقاومت کششی", rf"مقاومت{_S1}کششی"),
+    _outside("shear", "مقاومت برشی", rf"مقاومت{_S1}برشی"),
+    _outside("flexural", "مقاومت خمشی", rf"مقاومت{_S1}خمشی"),
+    _outside("mechanical", "مقاومت مکانیکی", rf"مقاومت{_S1}مکانیکی"),
+    _outside("seismic", "مقاومت لرزه‌ای", rf"مقاومت{_S1}لرزه{_S}ای"),
+    _outside("concrete", "مقاومت بتن", rf"مقاومت{_S1}بتن"),
+    _outside("bearing", "ظرفیت باربری", rf"ظرفیت{_S1}باربری"),
+    _outside("slump", "اسلامپ", rf"{_B}اسلامپ"),
+)
+
+
+def outside(text: str) -> Outside | None:
+    """The first structural property the question names that Mabhas 19 never mentions."""
+    t = letters(text)
+    return next((o for o in OUTSIDE if o.pattern.search(t)), None)
 
 
 # ---------------------------------------------------------------- families
